@@ -15,7 +15,7 @@ Die angezeigte lokale Adresse mit `/src/index.html` im Browser öffnen. `npm run
 
 ## Druck
 
-Bei unveränderter Vorlagenauswahl und Standardmagnet wird die Original-STL-Datei bytegenau ausgegeben. Werden nur Magnete geändert, wird die ursprüngliche Kammer aufgefüllt und eine neue Kammer aus dem ursprünglichen Volumen ausgeschnitten; bei Bedarf wird der Grundkörper höher. Ändert man Symbol oder Kennungen, entsteht ein neu berechnetes Modell – die STL-Dateien enthalten keine separat editierbaren Symbolkomponenten. Das Symbolfeld neu berechneter Modelle misst 50 × 30 mm, ihre Grundplatte einschließlich Schutzrand 51,6 × 31,6 mm; bei Originalvorlagen gelten die Maße des ZIP. Seitliche Beschriftungsträger und Lasche vergrößern die Gesamtmaße.
+Bei unveränderter Vorlagenauswahl und Standardmagnet wird die Original-STL-Datei bytegenau ausgegeben. Werden nur Magnete geändert, wird die ursprüngliche Kammer aufgefüllt und eine neue Kammer aus dem ursprünglichen Volumen ausgeschnitten. Bei Bedarf wird der Grundkörper höher. Änderungen an Symbol oder Kennungen erzeugen ein neues Modell. Dessen Träger folgt der Symbolkontur mit einem schmalen Rand. Zeichenmerkmale, Kennungen und Magnetkammern erhalten jeweils die erforderliche Trägerfläche. Bei Originalvorlagen gelten die Maße des ZIP.
 
 Standard: 3,8 mm Körper, 0,8 mm Relief, geschlossene Magnetkammer ab Z = 0,8 mm. Für einen 10 × 2 mm Magneten mit 0,3 mm Seitentoleranz ist die Kammer 10,3 × 2,2 mm; Einlegepause nach Z = 3,0 mm und Farbwechsel bei Z = 3,8 mm. Höhenzugabe in der Kammer ist auf maximal 0,2 mm begrenzt; bei höheren Magneten wächst der Körper automatisch in 0,2-mm-Schritten, sodass mindestens 0,8 mm Deckschicht bleibt. Die Oberfläche zeigt die berechneten Höhen an. Größere oder überlappende Magnete werden abgelehnt.
 
@@ -23,9 +23,9 @@ STL in einem Slicer öffnen, Geometrie, Brücken, Wandstärken und Pause prüfen
 
 ## Grenzen
 
-Der SVG-Katalog verwendet milsymbol 2.2.0 und stanag-app6 0.2.0. Vollständige APP-6-Konformität oder Zulässigkeit jeder Merkmalskombination ist nicht zertifiziert. Der STL-Export unterstützt Land-Einheiten, Einzelpersonen und Ausrüstung/Fahrzeuge; Linien- und Flächensymbole sowie andere Symbolbereiche sind nicht als STL implementiert. Die Schrift neu berechneter Reliefs kann von der SVG-Vorschau abweichen. Bei Konfigurationen, die unverbundene Körper erzeugen, wird die Ausgabe abgelehnt. Druck und Passung müssen vor produktivem Einsatz getestet werden.
+Der Katalog verwendet milsymbol 2.2.0 und stanag-app6 0.2.0. SVG und STL stehen für die darstellbaren Punktsymbole in allen Symbolbereichen zur Verfügung. Die Auswahl blendet Linien, Flächen und Einträge aus, für die der Renderer keine Geometrie liefert. Unverfügbare Modifikatoren werden deaktiviert. Vollständige APP-6-Konformität ist nicht zertifiziert. Die Schrift neu berechneter Reliefs kann von der SVG-Vorschau abweichen. Maßangaben und Passung im Slicer und am Probedruck prüfen.
 
-`npm test` prüft Magnetabstände und -höhen, ein geschlossenes Beispielnetz, Einzelpersonen und Ausrüstung sowie alle 56 Originale mit Standard- und einem angepassten Magnet. Ein Browser-, Slicer- oder Probedrucktest ist dadurch nicht ersetzt.
+`npm test` prüft die JFS-Kontur, Magnetmaße, STL-Kanten und alle 56 Originale mit Standard- und angepasster Kammer. `npm test -- --catalog` ergänzt alle darstellbaren Basissymbole mit jeder angebotenen Zugehörigkeit und jedem angebotenen Status sowie zusätzliche Modifikatorkombinationen.
 
 ## Drittanbieter
 

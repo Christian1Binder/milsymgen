@@ -4,6 +4,7 @@ import factory from 'manifold-3d';
 import { readFileSync } from 'node:fs';
 import ms from 'milsymbol';
 import { unzipSync } from 'fflate';
+import { entriesFor, modifierOptions, renderer } from './catalog.js';
 globalThis.DOMParser=DOMParser;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
 const mags={shape:'round',count:1,length:10,width:10,height:2,tolerance:.3};
@@ -17,10 +18,94 @@ const g=part.geometry, p=g.getAttribute('position'),index=g.getIndex(),edges=new
 const templates=JSON.parse(readFileSync('public/Zuordnung.json'));if(templates.length!==56)throw Error('Vorlagenanzahl stimmt nicht');
 for(const entry of templates){const symbol=new ms.Symbol('1003100016'+entry.entity_code+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Ungültiger Vorlagen-SIDC '+entry.bezeichnung);}
 const levels={DIV:'21',BDE:'18',BTL:'16',REG:'17',COY:'15',SQN:'15',GRP:'16'};
-for(const entry of templates){const symbol=new ms.Symbol('10031000'+levels[entry.ebene]+entry.entity_code+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Ungültiger SIDC '+entry.bezeichnung);const result=buildModel(symbol.asSVG(),{left:entry.kennzeichen_links||'',right:entry.uebergeordnet_rechts||'',magnets:mags});const g=result.geometry;g.computeBoundingBox();const b=g.boundingBox;if(b.min.z<-.001||b.max.z>4.601)throw Error('Ungültige Z-Höhe '+entry.bezeichnung);if(b.max.y>21.5)throw Error('Größenzeichen liegt außerhalb der Lasche: '+entry.bezeichnung);}
+for(const entry of templates){const symbol=new ms.Symbol('10031000'+levels[entry.ebene]+entry.entity_code+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Ungültiger SIDC '+entry.bezeichnung);const result=buildModel(symbol.asSVG(),{left:entry.kennzeichen_links||'',right:entry.uebergeordnet_rechts||'',magnets:mags});const g=result.geometry;g.computeBoundingBox();const b=g.boundingBox;if(b.min.z<-.001||b.max.z>4.601)throw Error('Ungültige Z-Höhe '+entry.bezeichnung);g.dispose();result.material.dispose();}
 console.log('Alle 56 Vorlagen als Volumen erzeugt.');
 for(const [set,entity] of [['15','110100'],['15','120200'],['27','110101']]){const symbol=new ms.Symbol('1003'+set+'0000'+entity+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Nicht unterstützter Test-SIDC: '+set+entity);const part=buildModel(symbol.asSVG(),{left:'',right:'',set,magnets:mags});if(!part.geometry.getAttribute('position').count)throw Error('Kein Modell: '+set);console.log('STL erzeugt:',set,entity);}
 const archive=unzipSync(readFileSync('src/assets/originale.zip'));const keyOriginal=Object.keys(archive).find(x=>x.endsWith('/STL/25_Panzergrenadierbataillon_112.stl'));if(!keyOriginal)throw Error('Originaldatei fehlt');const original=archive[keyOriginal],model=originalModel(original,{magnets:mags});if(model.geometry.getAttribute('position').count!==new DataView(original.buffer,original.byteOffset,original.byteLength).getUint32(80,true)*3)throw Error('Originalgeometrie verändert');
 for(const magnets of [{...mags,count:0},{...mags,shape:'rect',length:8,width:6,height:3}]){const mod=originalModel(original,{magnets});mod.geometry.computeBoundingBox();console.log('Original mit angepasster Kammer:',magnets.shape,magnets.count,mod.geometry.boundingBox.max.z);}
 for(const entry of templates){const k=Object.keys(archive).find(x=>x.endsWith('/STL/'+entry.datei));if(!k)throw Error('Fehlendes Original: '+entry.datei);const originalPart=originalModel(archive[k],{magnets:mags});if(!originalPart.geometry.getAttribute('position').count)throw Error('Original leer: '+entry.bezeichnung);const adjusted=originalModel(archive[k],{magnets:{...mags,length:8}});if(!adjusted.geometry.getAttribute('position').count)throw Error('Anpassung leer: '+entry.bezeichnung);originalPart.geometry.dispose();adjusted.geometry.dispose();}
 console.log('Alle 56 Originale mit Standard- und angepasster Magnetkammer erzeugt.');
+
+function assertClosedSTL(stl) {
+ const triangles=stl.getUint32(80,true), edges=new Map();
+ if(triangles===0 || stl.byteLength!==84+50*triangles) throw Error('Ungültiges STL-Format');
+ for(let i=0;i<triangles;i++){
+  const points=Array.from({length:3},(_,j)=>Array.from({length:3},(_,k)=>{
+   const value=stl.getFloat32(96+50*i+12*j+4*k,true);
+   if(!Number.isFinite(value))throw Error('Ungültige Koordinate');
+   return value;
+  }).join(','));
+  if(new Set(points).size!==3)throw Error('Degeneriertes Dreieck');
+  for(let j=0;j<3;j++){
+   const a=points[j],b=points[(j+1)%3],key=a<b?a+'|'+b:b+'|'+a,sign=a<b?1:-1;
+   const state=edges.get(key) || [0,0];
+   state[0]++;state[1]+=sign;edges.set(key,state);
+  }
+ }
+ if([...edges.values()].some(([count,sign])=>count!==2||sign!==0))throw Error('STL-Netz hat offene oder überlagerte Kanten');
+}
+
+const jfs=renderer('10032700001102030000');
+const jfsPart=buildModel(jfs.asSVG(),{ left:'',right:'',magnets:mags });
+const jfsPoints=jfsPart.geometry.getAttribute('position');
+let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+for(let i=0;i<jfsPoints.count;i++) {
+ minX=Math.min(minX,jfsPoints.getX(i));maxX=Math.max(maxX,jfsPoints.getX(i));
+ minY=Math.min(minY,jfsPoints.getY(i));maxY=Math.max(maxY,jfsPoints.getY(i));
+}
+for(const x of [minX,maxX])for(const y of [minY,maxY]) {
+ for(let i=0;i<jfsPoints.count;i++) if(Math.hypot(jfsPoints.getX(i)-x,jfsPoints.getY(i)-y)<1) {
+  throw Error('JFS hat eine rechteckige Grundplatte');
+ }
+}
+assertClosedSTL(exportSTL(jfsPart));
+
+const sets=process.env.MILSYM_TEST_SET?.split(',') ?? ['01','02','05','10','11','15','20','25','27','30','35','36','40'];
+const seenSvg=new Set(), failures=[];
+let checked=0;
+function checkCode(code, options) {
+ const symbol=renderer(code);
+ if(!symbol)return;
+ const svg=symbol.asSVG();
+ if (!options && seenSvg.has(svg))return;
+ if (!options)seenSvg.add(svg);
+ try{
+  const model=buildModel(svg,options??{left:'',right:'',magnets:mags});
+  assertClosedSTL(exportSTL(model));
+  model.geometry.dispose();
+  model.material.dispose();
+  checked++;
+ }catch(error){
+  failures.push([code,error.message]);
+  if(failures.length<=18)console.error('STL-Prüffehler',code,error.message);
+ }
+}
+const extended=process.argv.includes('--catalog');
+if(process.env.MILSYM_TEST_SIDC){
+ for(const code of process.env.MILSYM_TEST_SIDC.split(','))checkCode(code);
+ if(failures.length)throw Error('Gezielte Geometrieprüfung fehlgeschlagen');
+ console.log(`${checked} ausgewählte STL-Netze geprüft.`);
+ process.exit(0);
+}
+for (const set of sets) {
+ const rows=entriesFor(set);
+ const modes=extended?['1','3','4','6'].flatMap(identity=>['0','1'].map(status=>[identity,status])):[['3','0']];
+ for(const row of rows)for(const [identity,status] of modes) checkCode('100'+identity+set+status+'000'+row.Code+'0000');
+ const usable=rows.filter(row=>renderer('1003'+set+'0000'+row.Code+'0000'));
+ for(const [index,row] of usable.slice(0,extended?8:1).entries()) {
+  const first=modifierOptions(set,1),second=modifierOptions(set,2),prefix='100'+(index%2?'6':'3')+set+(index%2?'1':'0')+'000'+row.Code;
+  for(const [code] of first)checkCode(prefix+code+second[index%second.length][0]);
+  for(const [code] of second)checkCode(prefix+first[index%first.length][0]+code);
+ }
+ console.log(`Katalogbereich ${set} geprüft (${checked} Netze, ${failures.length} Fehler bisher).`);
+}
+for(const hq of ['0','2'])for(const echelon of ['00','14','15','16','17','18','21'])
+ for(const identity of ['1','3','4','6'])for(const status of ['0','1'])
+  checkCode('100'+identity+'10'+status+hq+echelon+'1211020000');
+for(const magnets of [{...mags,count:0},{...mags,count:6,length:6},{...mags,shape:'rect',count:3,length:8,width:6,height:3}])
+ checkCode('10032700001102030000',{left:'A/1234',right:'D/F 2',magnets});
+console.log(`${checked} unterschiedliche STL-Netze auf geschlossene, orientierte Kanten geprüft.`);
+if(failures.length){
+ console.error(failures.length+' Fehler:', failures.slice(0,30));
+ throw Error('Katalogprüfung fehlgeschlagen');
+}
