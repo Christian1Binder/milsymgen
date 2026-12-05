@@ -1,5 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
-import { buildModel, exportSTL, magnetLayout, plateHeight, initGeometry } from './geometry.js';
+import { buildModel, exportSTL, magnetLayout, plateHeight, textInfo, initGeometry } from './geometry.js';
 import factory from 'manifold-3d';
 import { readFileSync } from 'node:fs';
 import ms from 'milsymbol';
@@ -8,6 +8,7 @@ await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/ma
 const mags={shape:'round',count:1,length:10,width:10,height:2,tolerance:.3};
 const m=magnetLayout(mags);if(m.length!==1||m[0].x!==0||m[0].y!==0||Math.abs(m[0].z-2.2)>1e-8)throw Error('Magnetmaße falsch');
 if(plateHeight(m)!==3.8||plateHeight(magnetLayout({...mags,height:3}))!==4.8)throw Error('Plattenhöhe wird nicht korrekt angepasst');
+for(const side of [-1,1])for(const label of ['2','12','345','D/F']){const t=textInfo(label,side);if(t.textMin-t.carrierMin<1.99||t.carrierMax-t.textMax<1.99)throw Error('Beschriftungsträger zu schmal: '+label);}
 let rejected=false;try{magnetLayout({...mags,count:6,length:25});}catch{rejected=true;}if(!rejected)throw Error('Überlappende Magnete wurden akzeptiert');
 const svg='<svg xmlns="http://www.w3.org/2000/svg"><path d="M25,50 L175,50 L175,150 L25,150 Z" fill="none" stroke="black" stroke-width="4"/></svg>';
 const part=buildModel(svg,{left:'',right:'',magnets:mags});const data=exportSTL(part);if(data.byteLength<100)throw Error('STL leer');

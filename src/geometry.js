@@ -24,14 +24,15 @@ function triangles(g,transform=(x,y)=>[x,y]){
  for(let i=0;i<n;i+=3){let t=[0,1,2].map(j=>{const k=ix?ix.getX(i+j):i+j;return transform(p.getX(k),p.getY(k));});const area=(t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0]);if(Math.abs(area)<1e-8)continue;if(area<0)t.reverse();poly.push(t);}
  return poly;
 }
-function textInfo(text,side){if(!text)return null;const shapes=font.generateShapes(text,5.7),g=new THREE.ShapeGeometry(shapes);g.computeBoundingBox();const width=Math.max(7,g.boundingBox.max.x-g.boundingBox.min.x+2),x=side<0?-25-width+1:26;return {width,side,polys:triangles(g,(px,py)=>[px+x,py-13])};}
+const HALF_PLATE=25.8;
+export function textInfo(text,side){if(!text)return null;const shapes=font.generateShapes(text,5.7),g=new THREE.ShapeGeometry(shapes);g.computeBoundingBox();const bounds=g.boundingBox,width=Math.max(8,bounds.max.x-bounds.min.x+4),inner=HALF_PLATE-.2,carrierMin=side<0?-inner-width:inner,carrierMax=carrierMin+width,x=carrierMin+2-bounds.min.x;return {width,side,carrierMin,carrierMax,textMin:x+bounds.min.x,textMax:x+bounds.max.x,polys:triangles(g,(px,py)=>[px+x,py-13])};}
 function relief(svg){const loader=new SVGLoader(),parsed=loader.parse(svg),all=[],tf=(x,y)=>[x/3-100/3,y<50?15+(50-y)*6/35:30-y*.3];for(const path of parsed.paths){const style=path.userData.style||{},fill=String(style.fill||'').toLowerCase();if(['black','#000','#000000'].includes(fill)){const shapes=SVGLoader.createShapes(path);if(shapes.length)all.push(...triangles(new THREE.ShapeGeometry(shapes,20),tf));}if(style.stroke&&style.stroke!=='none')for(const sub of path.subPaths){const g=SVGLoader.pointsToStroke(sub.getPoints(32),style);if(g)all.push(...triangles(g,tf));}}
  const doc=new DOMParser().parseFromString(svg,'image/svg+xml');for(const t of Array.from(doc.getElementsByTagName('text'))){const value=t.textContent||'',size=Number(t.getAttribute('font-size'))||20,x=Number(t.getAttribute('x'))||0,y=Number(t.getAttribute('y'))||0,shapes=font.generateShapes(value,size),g=new THREE.ShapeGeometry(shapes,12);g.computeBoundingBox();const width=g.boundingBox?g.boundingBox.max.x-g.boundingBox.min.x:0,anchor=t.getAttribute('text-anchor'),shift=anchor==='middle'?width/2:anchor==='end'?width:0;all.push(...triangles(g,(px,py)=>[(px+x-shift)/3-100/3,30-y*.3+py*.3]));}
  return all;}
 export function buildModel(svg,settings){
  if(!M)throw Error('Geometrie-Bibliothek ist noch nicht geladen.');const magnets=magnetLayout(settings.magnets),left=textInfo(settings.left.trim().slice(0,8),-1),right=textInfo(settings.right.trim().slice(0,8),1);
- const plate=plateHeight(magnets);let part=box(50,30,plate,0,0,plate/2).add(box(12,6,plate,0,17.9,plate/2));
- for(const item of [left,right])if(item)part=part.add(box(item.width,9,plate,item.side*(25+item.width/2-.2),-10.5,plate/2));
+ const plate=plateHeight(magnets);let part=box(51.6,31.6,plate,0,0,plate/2).add(box(12,6,plate,0,17.9,plate/2));
+ for(const item of [left,right])if(item)part=part.add(box(item.width,11,plate,(item.carrierMin+item.carrierMax)/2,-10,plate/2));
  for(const m of magnets){const cut=settings.magnets.shape==='round'?M.Manifold.cylinder(m.z,m.w/2,m.w/2,96).translate([m.x,m.y,.8]):box(m.w,m.h,m.z,m.x,m.y,.8+m.z/2);part=part.subtract(cut);}
  const polygons=[...relief(svg),...(left?.polys||[]),...(right?.polys||[])];if(polygons.length){const section=new M.CrossSection(polygons,'Positive');part=part.add(section.extrude(.82).translate([0,0,plate-.02]));}
  if(part.status()!=='NoError'||part.numTri()===0)throw Error('Geometrie konnte nicht geschlossen werden: '+part.status());

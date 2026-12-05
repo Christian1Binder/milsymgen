@@ -15,7 +15,7 @@ Die angezeigte lokale Adresse mit `/src/index.html` im Browser öffnen. `npm run
 
 ## Druck
 
-Die Grundplatte misst 50 × 30 mm, die obere Lasche ist 6 mm hoch. Kennungen erhalten seitliche Trägerflächen. Standard: 3,8 mm Körper, 0,8 mm Relief, geschlossene Magnetkammer ab Z = 0,8 mm. Für einen 10 × 2 mm Magneten mit 0,3 mm Seitentoleranz ist die Kammer 10,3 × 2,2 mm; Einlegepause nach Z = 3,0 mm und Farbwechsel bei Z = 3,8 mm. Höhenzugabe in der Kammer ist auf maximal 0,2 mm begrenzt; bei höheren Magneten wächst der Körper automatisch in 0,2-mm-Schritten, sodass mindestens 0,8 mm Deckschicht bleibt. Die Oberfläche zeigt die berechneten Höhen an. Größere oder überlappende Magnete werden abgelehnt.
+Das Symbolfeld misst 50 × 30 mm. Die Grundplatte ist einschließlich Schutzrand 51,6 × 31,6 mm groß; seitliche Beschriftungsträger und die 6 mm hohe Lasche vergrößern die Gesamtmaße. Die Kennungen haben mindestens 2 mm seitlichen Rand. Standard: 3,8 mm Körper, 0,8 mm Relief, geschlossene Magnetkammer ab Z = 0,8 mm. Für einen 10 × 2 mm Magneten mit 0,3 mm Seitentoleranz ist die Kammer 10,3 × 2,2 mm; Einlegepause nach Z = 3,0 mm und Farbwechsel bei Z = 3,8 mm. Höhenzugabe in der Kammer ist auf maximal 0,2 mm begrenzt; bei höheren Magneten wächst der Körper automatisch in 0,2-mm-Schritten, sodass mindestens 0,8 mm Deckschicht bleibt. Die Oberfläche zeigt die berechneten Höhen an. Größere oder überlappende Magnete werden abgelehnt.
 
 STL in einem Slicer öffnen, Geometrie, Brücken, Wandstärken und Pause prüfen. Die Pausenhöhe muss zur tatsächlichen Schichthöhe passen; Magnete vor dem Schließen gegen Anheben sichern. Ein physischer Probedruck und ein Passungstest sind erforderlich.
 
