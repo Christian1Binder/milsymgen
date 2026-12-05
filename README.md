@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Die angezeigte lokale Adresse im Browser öffnen. `npm run build` erstellt `dist/index.html` als selbstständige HTML-Datei; sie kann auch unter einem Unterpfad gehostet werden. Symbol- und Modelldaten werden lokal im Browser verarbeitet. Die Anwendung benötigt JavaScript, WebAssembly und WebGL. Der direkte Start der Einzeldatei hängt von den Dateizugriffsregeln des Browsers ab und wurde noch nicht interaktiv geprüft.
+Die angezeigte lokale Adresse mit `/src/index.html` im Browser öffnen. `npm run build` erstellt `dist/src/index.html` als selbstständige HTML-Datei und aktualisiert die ausgelieferte `index.html` im Repository-Hauptverzeichnis. Nach Änderungen an `src/` den Build ausführen und die aktualisierte `index.html` mit übertragen, damit GitHub Pages die neue Version anzeigt. Symbol- und Modelldaten werden lokal im Browser verarbeitet. Die Anwendung benötigt JavaScript, WebAssembly und WebGL. Der direkte Start der Einzeldatei hängt von den Dateizugriffsregeln des Browsers ab und wurde noch nicht interaktiv geprüft.
 
 ## Druck
 
