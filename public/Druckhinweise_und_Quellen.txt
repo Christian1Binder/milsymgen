@@ -1,0 +1,12 @@
+APP-6-RELIEFS MIT TRUPPENTEILKENNUNG UND MAGNET
+
+DRUCK: Grundplatte 50 x 30 mm; obere Lasche 6 mm. Beschriftungstraeger seitlich nur so breit wie fuer die jeweilige Zahl notwendig; Gesamtbreiten siehe Zuordnung.json. Ziffernhoehe ca. 5,7 mm. Grundkoerper 3,8 mm hoch; Symbole und Kennungen +0,8 mm; Oberkante 4,6 mm. Farbwechsel fuer das erhabene Relief bei Z=3,8 mm.
+
+MAGNET: Magnet 10 x 2 mm; geschlossene Kammer mittig im Grundsymbol 10,3 mm Durchmesser und 2,2 mm Hoehe, von Z=0,8 bis 3,0 mm. Bei 0,2-mm-Schichten Pause nach Abschluss der Schicht Z=3,0 mm und vor der naechsten Schicht setzen. Magnet buendig einlegen und gegen Anheben sichern. Die 10,3-mm-Decke wird ueberbrueckt; Slicer-Vorschau, Passung und Brueckeneinstellung an einem Probedruck pruefen.
+
+KENNUNG: links Kennung des Truppenteils, rechts Kennung des uebergeordneten Truppenteils. Zwei Striche = Bataillon, ein Strich = Kompanie, X = Brigade, XX = Division. D/F und MN sind Arbeitskennungen. Auslandsverbaende und einige Funktionszeichen vereinfacht.
+
+FERNMELDEBATAILLON 10: Bundeswehr nennt drei aktive und eine weitere nicht aktive Kompanie. Nummern 1, 2 und 3 sind ueber oeffentliche Patenschaftsmeldungen belegt. Die Nummer 4 ist eine gekennzeichnete Arbeitsannahme; ihre Nummer und welche Kompanie nicht aktiv ist, sind nicht gesichert. Alle vier nutzen das allgemeine Fernmeldesymbol; unterschiedliche Einzelaufgaben sind nicht belegt.
+
+QUELLEN: https://www.bundeswehr.de/de/organisation/heer/struktur/10-panzerdivision/fernmeldebataillon-10
+https://www.bundeswehr.de/de/meldungen/militaerische-symbole-bundeswehr-nato
