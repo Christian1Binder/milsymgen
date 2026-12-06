@@ -4,6 +4,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json';
 import { lettering, roundedRectangle, symbolSections } from './relief.js';
+import { designationText } from './designations.js';
 const font=new FontLoader().parse(fontData);
 let M;
 export async function initGeometry(factory,options={}){M=await factory(options);M.setup();}
@@ -77,7 +78,7 @@ export function buildModel(svg, settings) {
   const labelY = frameBounds.min[1] + (unitLayout ? 6 : (frameBounds.max[1] - frameBounds.min[1]) * 0.3);
   for (const [side, text] of [[-1, settings.left], [1, settings.right]]) {
    const edge = side < 0 ? frameBounds.min[0] + .2 : frameBounds.max[0] - .2;
-   const item = textInfo((text || '').trim().slice(0, 8), side, edge, labelY);
+   const item = textInfo(designationText(text), side, edge, labelY);
    if (!item) continue;
    if (unitLayout) {
     const outside = side < 0 ? item.carrierMin : item.carrierMax;

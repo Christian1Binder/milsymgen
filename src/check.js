@@ -1,4 +1,4 @@
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { Raycaster, Vector3 } from 'three';
 import { buildModel, originalModel, exportSTL, magnetLayout, plateHeight, textInfo, initGeometry } from './geometry.js';
 import factory from 'manifold-3d';
@@ -7,7 +7,9 @@ import ms from 'milsymbol';
 import { unzipSync } from 'fflate';
 import { entriesFor, modifierOptions, renderer } from './catalog.js';
 import { symbolSvg } from './headquarters.js';
+import { withDesignations } from './designations.js';
 globalThis.DOMParser=DOMParser;
+globalThis.XMLSerializer=XMLSerializer;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
 const mags={shape:'round',count:1,length:10,width:10,height:2,tolerance:.3};
 const m=magnetLayout(mags);if(m.length!==1||m[0].x!==0||m[0].y!==0||Math.abs(m[0].z-2.2)>1e-8)throw Error('Magnetmaße falsch');
@@ -20,7 +22,20 @@ const g=part.geometry, p=g.getAttribute('position'),index=g.getIndex(),edges=new
 const templates=JSON.parse(readFileSync('public/Zuordnung.json'));if(templates.length!==56)throw Error('Vorlagenanzahl stimmt nicht');
 for(const entry of templates){const symbol=new ms.Symbol('1003100016'+entry.entity_code+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Ungültiger Vorlagen-SIDC '+entry.bezeichnung);}
 const levels={DIV:'21',BDE:'18',BTL:'16',REG:'17',COY:'15',SQN:'15',GRP:'16'};
-for(const entry of templates){const symbol=new ms.Symbol('10031000'+levels[entry.ebene]+entry.entity_code+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Ungültiger SIDC '+entry.bezeichnung);const result=buildModel(symbol.asSVG(),{left:entry.kennzeichen_links||'',right:entry.uebergeordnet_rechts||'',magnets:mags});const g=result.geometry;g.computeBoundingBox();const b=g.boundingBox;if(b.min.z<-.001||b.max.z>4.601)throw Error('Ungültige Z-Höhe '+entry.bezeichnung);g.dispose();result.material.dispose();}
+for(const entry of templates){
+ const symbol=renderer('10031000'+levels[entry.ebene]+entry.entity_code+'0000');
+ if(!symbol)throw Error('Ungültiger SIDC '+entry.bezeichnung);
+ const artwork=symbol.asSVG();
+ const settings={left:entry.kennzeichen_links||'',right:entry.uebergeordnet_rechts||'',magnets:mags};
+ assertDesignations(symbol,artwork,settings);
+ const result=buildModel(artwork,settings);
+ const g=result.geometry;
+ g.computeBoundingBox();
+ const b=g.boundingBox;
+ if(b.min.z<-.001||b.max.z>4.601)throw Error('Ungültige Z-Höhe '+entry.bezeichnung);
+ g.dispose();
+ result.material.dispose();
+}
 console.log('Alle 56 Vorlagen als Volumen erzeugt.');
 for(const [set,entity] of [['15','110100'],['15','120200'],['27','110101']]){const symbol=new ms.Symbol('1003'+set+'0000'+entity+'0000',{size:100,standard:'APP6'});if(!symbol.isValid())throw Error('Nicht unterstützter Test-SIDC: '+set+entity);const part=buildModel(symbol.asSVG(),{left:'',right:'',set,magnets:mags});if(!part.geometry.getAttribute('position').count)throw Error('Kein Modell: '+set);console.log('STL erzeugt:',set,entity);}
 const archive=unzipSync(readFileSync('src/assets/originale.zip'));const keyOriginal=Object.keys(archive).find(x=>x.endsWith('/STL/25_Panzergrenadierbataillon_112.stl'));if(!keyOriginal)throw Error('Originaldatei fehlt');const original=archive[keyOriginal],model=originalModel(original,{magnets:mags});if(model.geometry.getAttribute('position').count!==new DataView(original.buffer,original.byteOffset,original.byteLength).getUint32(80,true)*3)throw Error('Originalgeometrie verändert');
@@ -47,6 +62,29 @@ function assertClosedSTL(stl) {
  if([...edges.values()].some(([count,sign])=>count!==2||sign!==0))throw Error('STL-Netz hat offene oder überlagerte Kanten');
 }
 
+function assertDesignations(symbol, artwork, settings) {
+ const output=withDesignations(artwork,symbol.metadata.baseGeometry.bbox.y2,settings);
+ const parser=new DOMParser();
+ const root=parser.parseFromString(output,'image/svg+xml').documentElement;
+ const original=parser.parseFromString(artwork,'image/svg+xml').documentElement;
+ const [x,y,w,h]=root.getAttribute('viewBox').split(' ').map(Number);
+ const [left,,width]=original.getAttribute('viewBox').split(' ').map(Number);
+ const labels=Array.from(root.getElementsByTagName('text')).filter(label=>label.hasAttribute('data-designation'));
+ for (const [side,anchor] of [['left','end'],['right','start']]) {
+  const expected=Array.from(settings[side].trim()).slice(0,8).join('');
+  const label=labels.find(item=>item.getAttribute('data-designation')===side);
+  if (!expected && !label) continue;
+  if (!label || label.textContent!==expected || label.getAttribute('text-anchor')!==anchor || !expected) {
+   throw Error('Falsche SVG-Kennung '+side);
+  }
+  const lx=Number(label.getAttribute('x')),ly=Number(label.getAttribute('y'));
+  if (!(x<lx && lx<x+w && y<ly && ly<y+h&&(side==='left'?lx<left:lx>left+width))) {
+   throw Error('SVG-Kennung liegt nicht neben dem Symbol im sichtbaren Bereich');
+  }
+ }
+ return output;
+}
+
 const headquartersCode='10031002210000000000';
 const headquartersSettings={headquarters:true,echelon:'21',left:'',right:'',magnets:mags};
 const unnamedHeadquarters=renderer(headquartersCode).asSVG();
@@ -60,6 +98,16 @@ if(symbolSvg(renderer('10031002211211000000'),'MAIN')!==namedHeadquarters) {
 const mainLabel=new DOMParser().parseFromString(namedHeadquarters,'image/svg+xml').getElementsByTagName('text')[0];
 if(mainLabel?.textContent!=='MAIN'||mainLabel.getAttribute('text-anchor')!=='middle') {
  throw Error('Der Hauptquartiername fehlt im SVG');
+}
+const flag=renderer(headquartersCode);
+const raceFlag=symbolSvg(flag,'RACE');
+for (const settings of [
+ {left:'10',right:''}, {left:'',right:'12'}, {left:' A<& ',right:'D/F 2'},
+ {left:'123456789',right:'WWWWWWWW'}, {left:'',right:''}
+]) {
+ const output=assertDesignations(flag,raceFlag,settings);
+ const anchor=new DOMParser().parseFromString(output,'image/svg+xml').getElementsByTagName('text')[0];
+ if (anchor?.textContent!=='RACE')throw Error('Hauptquartiername wurde von der Kennung überschrieben');
 }
 const unnamedPart=buildModel(unnamedHeadquarters,headquartersSettings);
 const namedPart=buildModel(namedHeadquarters,headquartersSettings);
@@ -144,6 +192,7 @@ function checkCode(code, options) {
  if (!options && seenSvg.has(svg))return;
  if (!options)seenSvg.add(svg);
  try{
+  assertDesignations(symbol,svg,{left:'10',right:'D/F 2'});
   const model=buildModel(svg,options??{headquarters:code[7]==='2',echelon:code.slice(8,10),left:'',right:'',magnets:mags});
   assertClosedSTL(exportSTL(model));
   model.geometry.dispose();
@@ -151,7 +200,7 @@ function checkCode(code, options) {
   checked++;
  }catch(error){
   failures.push([code,error.message]);
-  if(failures.length<=18)console.error('STL-Prüffehler',code,error.message);
+  if(failures.length<=18)console.error('SVG/STL-Prüffehler',code,error.message);
  }
 }
 const extended=process.argv.includes('--catalog');
@@ -179,6 +228,7 @@ for(const hq of ['0','2'])for(const echelon of ['00','14','15','16','17','18','2
 for(const magnets of [{...mags,count:0},{...mags,count:6,length:6},{...mags,shape:'rect',count:3,length:8,width:6,height:3}])
  checkCode('10032700001102030000',{left:'A/1234',right:'D/F 2',magnets});
 console.log(`${checked} unterschiedliche STL-Netze auf geschlossene, orientierte Kanten geprüft.`);
+console.log(`Linke und rechte SVG-Kennung bei ${checked} Symbolvarianten und 56 Vorlagen geprüft.`);
 if(failures.length){
  console.error(failures.length+' Fehler:', failures.slice(0,30));
  throw Error('Katalogprüfung fehlgeschlagen');

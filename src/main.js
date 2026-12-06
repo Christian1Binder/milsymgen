@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { entriesFor, modifierOptions, renderer as symbolRenderer } from './catalog.js';
 import { symbolSvg } from './headquarters.js';
+import { withDesignations } from './designations.js';
 import { buildModel, originalModel, exportSTL, magnetLayout, plateHeight, initGeometry } from './geometry.js';
 import manifoldFactory from 'manifold-3d';
 import manifoldWasm from 'manifold-3d/manifold.wasm?url';
@@ -37,7 +38,7 @@ $('hq').parentElement.firstChild.textContent='Stab / Hauptquartier';
 const hqNameLabel=document.createElement('label');
 hqNameLabel.innerHTML='<span>Spezial-C2-Hauptquartiername</span><input id="hqName" maxlength="16" placeholder="z. B. MAIN" aria-describedby="hqNameHint"><span id="hqNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
 mods.after(hqNameLabel);
-let currentSvg='', model=null, renderer, scene, camera, controls, display, revision=0;
+let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
 function nameOf(row){
  const name=[row.Entity,row['Entity Type'],row['Entity Subtype']].filter(Boolean).join(' › ');
  const aliases=[
@@ -102,7 +103,7 @@ function update(){
  syncModifiers();
  const sidc=code(),symbol=symbolRenderer(sidc);
  hqNameLabel.hidden=$('hq').value!=='2';
- currentSvg='';
+ currentSymbol=null;
  $('symbol').replaceChildren();
  $('code').textContent=symbol?sidc:'';
  if(!symbol){
@@ -110,10 +111,13 @@ function update(){
   return;
  }
  try {
-  currentSvg=symbolSvg(symbol,hqNameLabel.hidden?'':$('hqName').value);
-  $('symbol').innerHTML=currentSvg;
+  const config=settings();
+  const artwork=symbolSvg(symbol,hqNameLabel.hidden?'':$('hqName').value);
+  const svg=withDesignations(artwork,symbol.metadata.baseGeometry.bbox.y2,config);
+  currentSymbol={artwork,svg};
+  $('symbol').innerHTML=svg;
   $('svg').disabled=false;
-  const magnets=magnetLayout(settings().magnets),plate=plateHeight(magnets);
+  const magnets=magnetLayout(config.magnets),plate=plateHeight(magnets);
   const pause=magnets.length?`Einlegepause nach Z = ${(.8+magnets[0].z).toFixed(2)} mm. `:'Keine Magnetkammer. ';
   $('pause').textContent=pause+`Grundkörper ${plate.toFixed(2)} mm. Farbwechsel bei Z = ${plate.toFixed(2)} mm.`;
   $('build').disabled=false;
@@ -194,18 +198,18 @@ function draw3d(part){
 }
 $('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('preset').value===''||!p){$('note').textContent='';update();return;}$('set').value='10';$('identity').value='3';$('status').value='0';$('hq').value='0';setModifiers();$('search').value='';$('name').value=p.bezeichnung;$('left').value=p.kennzeichen_links||'';$('right').value=p.uebergeordnet_rechts||'';$('echelon').value=levels[p.ebene]||'00';$('note').textContent=p.datei.includes('vorlaeufig')?'Originalvorlage; die 4. Kompanie ist eine vorläufige Annahme.':'Original aus dem ZIP. Änderungen an Symbol oder Kennungen erzeugen eine neue Variante.';list(p.entity_code);};
 $('search').oninput=() => list();$('set').onchange=()=>{$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
-$('svg').onclick=()=>{if(currentSvg)save(currentSvg,safeName()+'.svg','image/svg+xml');};
+$('svg').onclick=()=>{if(currentSymbol)save(currentSymbol.svg,safeName()+'.svg','image/svg+xml');};
 $('hqName').oninput=update;
 $('build').onclick=async()=>{
- if(!currentSvg||$('build').disabled)return;
- const ticket=revision, cfg=settings(), svg=currentSvg, preset=selectedOriginal();
+ if(!currentSymbol||$('build').disabled)return;
+ const ticket=revision, cfg=settings(), {artwork}=currentSymbol, preset=selectedOriginal();
  $('build').disabled=true;
  $('download').disabled=true;
  $('statusText').textContent='Modell wird berechnet …';
  try {
   const [bytes]=await Promise.all([preset?originalBytes(preset):null, geometryReady, new Promise(resolve=>setTimeout(resolve,30))]);
   if(ticket!==revision)return;
-  const next=bytes?originalModel(bytes,cfg):buildModel(svg,cfg);
+  const next=bytes?originalModel(bytes,cfg):buildModel(artwork,cfg);
   if(model) {model.geometry.dispose();model.material.dispose();}
   model=next;
   $('download').disabled=false;
