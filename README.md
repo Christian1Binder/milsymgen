@@ -15,7 +15,7 @@ Die angezeigte lokale Adresse mit `/src/index.html` im Browser öffnen. `npm run
 
 ## Druck
 
-Mit „Stab / Hauptquartier“ erscheint das optionale Feld „Spezial-C2-Hauptquartiername“. Der Name mit bis zu 16 Zeichen ersetzt das Innenzeichen und erscheint in der SVG-Datei und als Relief im STL.
+Das Feld „CS-Name der Einheit“ steht bei Land-Einheiten und zivilen Organisationen unabhängig von „Stab / Hauptquartier“ zur Verfügung. Der optionale Name mit bis zu 16 Zeichen ersetzt das Innenzeichen und erscheint in der SVG-Datei und als Relief im STL.
 Neu erzeugte rechteckige Einheitensymbole übernehmen die 50 × 30 mm Grundplatte und die unten bündigen Kennungsträger der Originalvorlagen. Alle Größenzeichen, einschließlich der drei Zugpunkte, sitzen auf einer gemeinsamen oberen Lasche. Bei einem Hauptquartier ergänzt ein schmaler Mast links die Druckform. Die Lasche erscheint bei gewählter Größenordnung, die seitlichen Träger bei eingetragener Kennung.
 
 Bei unveränderter Vorlagenauswahl und Standardmagnet wird die Original-STL-Datei bytegenau ausgegeben. Werden nur Magnete geändert, wird die ursprüngliche Kammer aufgefüllt und eine neue Kammer aus dem ursprünglichen Volumen ausgeschnitten. Bei Bedarf wird der Grundkörper höher. Änderungen an Symbol oder Kennungen erzeugen ein neues Modell. Dessen Träger folgt der Symbolkontur mit einem schmalen Rand. Zeichenmerkmale, Kennungen und Magnetkammern erhalten jeweils die erforderliche Trägerfläche. Bei Originalvorlagen gelten die Maße des ZIP.
@@ -33,4 +33,4 @@ Der Katalog verwendet milsymbol 2.2.0 und stanag-app6 0.2.0. SVG und STL stehen 
 ## Drittanbieter
 
 Die Anwendung verwendet die MIT-lizenzierten Pakete `milsymbol`, `stanag-app6`, `three` und `manifold-3d`; ihre jeweiligen Lizenztexte liegen nach `npm ci` in den Paketverzeichnissen. Das SVG-Rendering stammt von [Spatial Illusions](https://github.com/spatialillusions/milsymbol).
-Für das Hauptquartierrelief verwendet sie Droid Sans Bold (Apache 2.0). Der Lizenzhinweis ist in den aus der Anwendung herunterladbaren Druckhinweisen enthalten.
+Für das Namensrelief verwendet sie Droid Sans Bold (Apache 2.0). Der Lizenzhinweis ist in den aus der Anwendung herunterladbaren Druckhinweisen enthalten.

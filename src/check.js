@@ -139,19 +139,23 @@ for(const part of [unnamedPart,namedPart,hqWithCarriers]){
  part.geometry.dispose();
  part.material.dispose();
 }
-for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const status of ['0','1']) {
+for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const status of ['0','1'])for(const staff of ['0','2']) {
  const entity=set==='10'?'121100':'110200';
- const code='100'+identity+set+status+'221'+entity+'0000';
+ const code='100'+identity+set+status+staff+'21'+entity+'0000';
  const name='FÜ & <West> 1234';
  const svg=symbolSvg(renderer(code),name);
  const label=new DOMParser().parseFromString(svg,'image/svg+xml').getElementsByTagName('text')[0];
- if(label?.textContent!==name || svg.includes('<West>'))throw Error('Hauptquartiername wurde nicht als Text übernommen');
- const part=buildModel(svg,settingsFor(code));
+ if(label?.textContent!==name || label.getAttribute('text-anchor')!=='middle' || svg.includes('<West>')) {
+  throw Error('CS-Name wurde nicht als zentrierter Text übernommen: '+code);
+ }
+ const part=buildModel(svg,settingsFor(code,{left:'10',right:'2'}));
  assertClosedSTL(exportSTL(part));
+ part.geometry.computeBoundingBox();
+ if ((part.geometry.boundingBox.min.y<-20)!==(staff==='2'))throw Error('CS-Name verändert den Fahnenmast: '+code);
  part.geometry.dispose();
  part.material.dispose();
 }
-console.log('18 STL-Netze mit Hauptquartiernamen geprüft, einschließlich Lasche, seitlicher Träger und Mast.');
+console.log('34 STL-Netze mit CS-Name geprüft, einschließlich Kennungsträgern und Varianten ohne Mast.');
 
 for(const [echelon,expected] of [['22',3],['23',4]])for(const headquarters of [false,true]) {
  const code='1003100'+(headquarters?'2':'0')+echelon+'1211000000';

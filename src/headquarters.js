@@ -4,13 +4,13 @@ import { boundingBox, glyphs, resolution, underlineThickness } from 'three/examp
 export const headquartersFont = new FontLoader().parse({ boundingBox, glyphs, resolution, underlineThickness });
 export const headquartersFontFamily = 'Droid Sans, Arial, sans-serif';
 
-export function symbolSvg(symbol, headquartersName = '') {
- const name = headquartersName.normalize('NFC').trim().replace(/\s+/gu, ' ');
+export function symbolSvg(symbol, unitName = '') {
+ const name = unitName.normalize('NFC').trim().replace(/\s+/gu, ' ');
  if (!name) return symbol.asSVG();
 
  const characters = Array.from(name);
  if (characters.some(char => !glyphs[char])) {
-  throw Error('Der Hauptquartiername enthält ein Zeichen, das die Druckschrift nicht unterstützt.');
+  throw Error('Der CS-Name enthält ein Zeichen, das die Druckschrift nicht unterstützt.');
  }
  const advance = characters.reduce((width, char) => width + glyphs[char].ha, 0) / resolution;
 

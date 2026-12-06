@@ -36,9 +36,9 @@ $('set').innerHTML=options(Object.entries(setNames).filter(([key])=>entriesFor(k
 $('set').value='10';
 const mods=document.createElement('details');mods.innerHTML='<summary>Weitere Symbolmerkmale</summary><label>Merkmal 1<select id="mod1"></select></label><label>Merkmal 2<select id="mod2"></select></label>';$('hq').closest('.row').after(mods);
 $('hq').parentElement.firstChild.textContent='Stab / Hauptquartier';
-const hqNameLabel=document.createElement('label');
-hqNameLabel.innerHTML='<span>Spezial-C2-Hauptquartiername</span><input id="hqName" maxlength="16" placeholder="z. B. MAIN" aria-describedby="hqNameHint"><span id="hqNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
-mods.after(hqNameLabel);
+const unitNameLabel=document.createElement('label');
+unitNameLabel.innerHTML='<span>CS-Name der Einheit</span><input id="unitName" maxlength="16" placeholder="z. B. ALPHA" aria-describedby="unitNameHint"><span id="unitNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
+mods.after(unitNameLabel);
 let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
 function nameOf(row){
  const name=[row.Entity,row['Entity Type'],row['Entity Subtype']].filter(Boolean).join(' › ');
@@ -65,9 +65,11 @@ function setModifiers(){
   $(id).parentElement.hidden=items.length===1;
  }
  mods.hidden=$('mod1').parentElement.hidden&&$('mod2').parentElement.hidden;
+ const unitFieldsHidden=!['10','11'].includes(set);
+ unitNameLabel.hidden=unitFieldsHidden;
  for(const id of ['hq','echelon']) {
-  $(id).parentElement.hidden=!['10','11'].includes(set);
-  if($(id).parentElement.hidden) $(id).selectedIndex=0;
+  $(id).parentElement.hidden=unitFieldsHidden;
+  if(unitFieldsHidden) $(id).selectedIndex=0;
  }
 }
 function code(overrides={}){
@@ -103,7 +105,6 @@ function update(){
   : 'Kontur und Träger passen sich dem Symbol an.<br>Grundkörper <b>ab 3,8 mm</b><br>Relief <b>0,8 mm</b>';
  syncModifiers();
  const sidc=code(),symbol=symbolRenderer(sidc);
- hqNameLabel.hidden=$('hq').value!=='2';
  currentSymbol=null;
  $('symbol').replaceChildren();
  $('code').textContent=symbol?sidc:'';
@@ -113,7 +114,7 @@ function update(){
  }
  try {
   const config=settings();
-  const artwork=symbolSvg(symbol,hqNameLabel.hidden?'':$('hqName').value);
+  const artwork=symbolSvg(symbol,unitNameLabel.hidden?'':$('unitName').value);
   const svg=withDesignations(artwork,symbol.metadata.baseGeometry.bbox.y2,config);
   currentSymbol={artwork,svg};
   $('symbol').innerHTML=svg;
@@ -140,7 +141,7 @@ async function originalBytes(entry){
  if(!key)throw Error('Die Originalvorlage fehlt: '+entry.datei);
  return files[key];
 }
-function selectedOriginal(){if($('preset').value==='')return null;const p=templates[Number($('preset').value)];if(!p)return null;return $('set').value==='10'&&$('entity').value===p.entity_code&&$('echelon').value===(levels[p.ebene]||'00')&&$('identity').value==='3'&&$('status').value==='0'&&$('hq').value==='0'&&$('mod1').value==='00'&&$('mod2').value==='00'&&$('left').value===(p.kennzeichen_links||'')&&$('right').value===(p.uebergeordnet_rechts||'')?p:null;}
+function selectedOriginal(){if($('preset').value===''||$('unitName').value.trim())return null;const p=templates[Number($('preset').value)];if(!p)return null;return $('set').value==='10'&&$('entity').value===p.entity_code&&$('echelon').value===(levels[p.ebene]||'00')&&$('identity').value==='3'&&$('status').value==='0'&&$('hq').value==='0'&&$('mod1').value==='00'&&$('mod2').value==='00'&&$('left').value===(p.kennzeichen_links||'')&&$('right').value===(p.uebergeordnet_rechts||'')?p:null;}
 function save(data,name,type){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function safeName(){return $('name').value.trim().replace(/[^a-z0-9äöüß_-]+/gi,'_').slice(0,80)||'Symbol';}
 function draw3d(part){
@@ -197,10 +198,10 @@ function draw3d(part){
  controls.target.copy(center);
  controls.update();
 }
-$('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('preset').value===''||!p){$('note').textContent='';update();return;}$('set').value='10';$('identity').value='3';$('status').value='0';$('hq').value='0';setModifiers();$('search').value='';$('name').value=p.bezeichnung;$('left').value=p.kennzeichen_links||'';$('right').value=p.uebergeordnet_rechts||'';$('echelon').value=levels[p.ebene]||'00';$('note').textContent=p.datei.includes('vorlaeufig')?'Originalvorlage; die 4. Kompanie ist eine vorläufige Annahme.':'Original aus dem ZIP. Änderungen an Symbol oder Kennungen erzeugen eine neue Variante.';list(p.entity_code);};
+$('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('preset').value===''||!p){$('note').textContent='';update();return;}$('set').value='10';$('identity').value='3';$('status').value='0';$('hq').value='0';setModifiers();$('search').value='';$('name').value=p.bezeichnung;$('unitName').value='';$('left').value=p.kennzeichen_links||'';$('right').value=p.uebergeordnet_rechts||'';$('echelon').value=levels[p.ebene]||'00';$('note').textContent=p.datei.includes('vorlaeufig')?'Originalvorlage; die 4. Kompanie ist eine vorläufige Annahme.':'Original aus dem ZIP. Änderungen an Symbol, CS-Name oder Kennungen erzeugen eine neue Variante.';list(p.entity_code);};
 $('search').oninput=() => list();$('set').onchange=()=>{$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
 $('svg').onclick=()=>{if(currentSymbol)save(currentSymbol.svg,safeName()+'.svg','image/svg+xml');};
-$('hqName').oninput=update;
+$('unitName').oninput=update;
 $('build').onclick=async()=>{
  if(!currentSymbol||$('build').disabled)return;
  const ticket=revision, cfg=settings(), {artwork}=currentSymbol, preset=selectedOriginal();
