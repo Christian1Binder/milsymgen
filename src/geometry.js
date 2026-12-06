@@ -3,7 +3,7 @@ import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json';
-import { lettering, symbolSections } from './relief.js';
+import { lettering, roundedRectangle, symbolSections } from './relief.js';
 const font=new FontLoader().parse(fontData);
 let M;
 export async function initGeometry(factory,options={}){M=await factory(options);M.setup();}
@@ -63,9 +63,9 @@ export function buildModel(svg, settings) {
   const section = M.CrossSection;
   const magnets = magnetLayout(settings.magnets);
   const plate = plateHeight(magnets);
-  const symbol = symbolSections(svg, font, section, own);
+  const symbol = symbolSections(svg, font, section, own, settings);
   let { backing, raised } = symbol;
-  const frameBounds = backing.bounds();
+  const { frameBounds, unitLayout } = symbol;
   const pockets = magnets.map(magnet => pocket(section, magnet, settings.magnets.shape, own));
   // Extend the local backing only where a pocket needs more wall material.
   const core = own(section.circle(1, 16));
@@ -74,15 +74,22 @@ export function buildModel(svg, settings) {
    if (own(wall.subtract(backing)).area() < 1e-5) continue;
    backing = own(backing.add(own(section.hull([wall, core]))));
   }
-  const labelY = frameBounds.min[1] + (frameBounds.max[1] - frameBounds.min[1]) * 0.3;
+  const labelY = frameBounds.min[1] + (unitLayout ? 6 : (frameBounds.max[1] - frameBounds.min[1]) * 0.3);
   for (const [side, text] of [[-1, settings.left], [1, settings.right]]) {
    const edge = side < 0 ? frameBounds.min[0] + .2 : frameBounds.max[0] - .2;
    const item = textInfo((text || '').trim().slice(0, 8), side, edge, labelY);
    if (!item) continue;
-   const square = own(section.square([item.width, item.height], true));
-   const carrier = own(square.translate([(item.carrierMin + item.carrierMax) / 2, labelY]));
-   const join = own(core.translate([0, labelY * .75]));
-   backing = own(backing.add(own(section.hull([carrier, join]))));
+   if (unitLayout) {
+    const outside = side < 0 ? item.carrierMin : item.carrierMax;
+    const inside = -2 * side;
+    const carrier = roundedRectangle(section, own, [Math.abs(outside - inside), 12], [(outside + inside) / 2, labelY]);
+    backing = own(backing.add(carrier));
+   } else {
+    const square = own(section.square([item.width, item.height], true));
+    const carrier = own(square.translate([(item.carrierMin + item.carrierMax) / 2, labelY]));
+    const join = own(core.translate([0, labelY * .75]));
+    backing = own(backing.add(own(section.hull([carrier, join]))));
+   }
    raised = own(raised.add(own(new section(item.polys, 'Positive'))));
   }
   // Keep the entire relief supported even with small holes in the source art.

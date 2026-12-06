@@ -121,7 +121,7 @@ function update(){
   $('statusText').textContent=error.message;
  }
 }
-function settings(){return {set:$('set').value,left:$('left').value,right:$('right').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
+function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value!=='00',left:$('left').value,right:$('right').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
 let originalsPromise;
 async function originalBytes(entry){
  if(!originalsPromise){

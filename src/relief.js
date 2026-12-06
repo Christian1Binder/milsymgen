@@ -157,22 +157,48 @@ export function lettering(font, text, size, strict = false) {
 
 const RIM = 0.8;
 
-export function symbolSections(svg, font, section, own) {
+export function roundedRectangle(section, own, [width, height], center = [0, 0]) {
+ const diameter = 4;
+ const inset = own(section.square([width - diameter, height - diameter], true));
+ return own(own(inset.offset(diameter / 2, 'Round', 2, 32)).translate(center));
+}
+
+export function symbolSections(svg, font, section, own, { headquarters, echelon } = {}) {
  const layers = paintedLayers(svg, font);
  if (!layers.length) throw Error('Für dieses Zeichen fehlt eine druckbare Kontur.');
  const coloredFrame = layers[0].frame ? layers[0] : null;
  const footprintPoints = (coloredFrame?.polygons ?? layers.flatMap(layer => layer.polygons)).flat();
  const minX = Math.min(...footprintPoints.map(p => p[0])), maxX = Math.max(...footprintPoints.map(p => p[0]));
  const minY = Math.min(...footprintPoints.map(p => p[1])), maxY = Math.max(...footprintPoints.map(p => p[1]));
- const scale = Math.min(50 / (maxX - minX), 30 / (maxY - minY), 0.7);
+ const width = maxX - minX, height = maxY - minY;
+ const unitLayout = Boolean(headquarters && coloredFrame);
+ const standardPlate = unitLayout && near(width, 150) && near(height, 100);
+ const scale = Math.min(50 / width, 30 / height, 0.7);
+ // On the standard 50 × 30 unit plate, the original frame has a 2 mm margin.
+ const scaleX = standardPlate ? 46 / width : scale;
+ const scaleY = standardPlate ? 26 / height : scale;
+ const frameLeft = -width * scaleX / 2, frameTop = height * scaleY / 2;
  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
- const fit = polygons => polygons.map(triangle => triangle.map(([x, y]) => [(x - cx) * scale, (y - cy) * scale]));
+ const fit = polygons => polygons.map(triangle => triangle.map(([x, y]) => [(x - cx) * scaleX, (y - cy) * scaleY]));
  const create = polygons => own(new section(fit(polygons), 'Positive'));
 
  let raised = own(section.square([0, 0]));
+ const echelonMarks = [];
+ let staff;
  for (const layer of layers) {
   if (layer === coloredFrame) continue;
   const paint = create(layer.polygons);
+  if (unitLayout && layer.fill === 'ink' && !paint.isEmpty()) {
+   const { min, max } = paint.bounds();
+   if (echelon && min[1] > frameTop + 1) {
+    echelonMarks.push(paint);
+    continue;
+   }
+   if (layer.stroke && max[0] - min[0] < 2 && near((min[0] + max[0]) / 2, frameLeft) && min[1] < -frameTop - 5) {
+    staff = paint;
+    continue;
+   }
+  }
   raised = own(layer.fill === 'cutout' ? raised.subtract(paint) : raised.add(paint));
  }
  raised = own(raised.simplify(.003));
@@ -182,21 +208,37 @@ export function symbolSections(svg, font, section, own) {
  // Use the frame as the plate outline. Unframed pictograms receive a backing
  // based on their entire outline. Free-standing modifiers get local support.
  const outer = coloredFrame ? create(coloredFrame.polygons) : own(raised.hull());
- const main = own(outer.offset(RIM, 'Round', 2, 32));
+ const main = standardPlate ? roundedRectangle(section, own, [50, 30]) : own(outer.offset(RIM, 'Round', 2, 32));
  const extra = own(raised.subtract(main));
  const supported = [main, own(raised.offset(RIM, 'Round', 2, 32))];
  for (const piece of ownAll(extra.decompose(), own)) {
   const { min, max } = piece.bounds();
   const point = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2];
-  // Connect each exterior mark to the nearest frame edge. This makes the
-  // echelon tab optional and supports HQ staffs without filling all corners.
+  // Connect each remaining exterior mark to the nearest frame edge.
   const near = closestEdge(main.toPolygons(), point);
   const overlap = own(section.circle(0.65, 16));
   const inner = own(overlap.translate(near));
   supported.push(own(section.hull([own(piece.offset(RIM, 'Round', 2, 24)), inner])));
  }
- return { backing: own(section.union(supported)), raised };
+ if (staff) {
+  supported.push(own(staff.offset(1, 'Round', 2, 24)));
+  raised = own(raised.add(staff));
+ }
+ if (echelonMarks.length) {
+  const top = main.bounds().max[1];
+  supported.push(roundedRectangle(section, own, [14, 8], [0, top + 2]));
+  const marks = own(section.union(echelonMarks));
+  const { min, max } = marks.bounds();
+  const centered = own(marks.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2]));
+  const fit = Math.min(12 / (max[0] - min[0]), 4.6 / (max[1] - min[1]));
+  const onTab = own(own(centered.scale(fit)).translate([0, top + 3]));
+  raised = own(raised.add(onTab));
+ }
+ const backing = own(section.union(supported));
+ return { backing, raised, unitLayout, frameBounds: (unitLayout ? main : backing).bounds() };
 }
+
+function near(a, b) { return Math.abs(a - b) < .02; }
 
 function ownAll(items, own) {
  for (const item of items) own(item);

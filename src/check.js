@@ -1,4 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
+import { Raycaster, Vector3 } from 'three';
 import { buildModel, originalModel, exportSTL, magnetLayout, plateHeight, textInfo, initGeometry } from './geometry.js';
 import factory from 'manifold-3d';
 import { readFileSync } from 'node:fs';
@@ -47,7 +48,7 @@ function assertClosedSTL(stl) {
 }
 
 const headquartersCode='10031002210000000000';
-const headquartersSettings={left:'',right:'',magnets:mags};
+const headquartersSettings={headquarters:true,echelon:true,left:'',right:'',magnets:mags};
 const unnamedHeadquarters=renderer(headquartersCode).asSVG();
 if(symbolSvg(renderer(headquartersCode),'  ')!==unnamedHeadquarters) {
  throw Error('Ein leerer Hauptquartiername verändert das Symbol');
@@ -65,7 +66,22 @@ const namedPart=buildModel(namedHeadquarters,headquartersSettings);
 const unnamedStl=exportSTL(unnamedPart),namedStl=exportSTL(namedPart);
 if(namedStl.byteLength<=unnamedStl.byteLength)throw Error('Das Namensrelief fehlt im STL');
 assertClosedSTL(namedStl);
-for(const part of [unnamedPart,namedPart]){
+
+const hqWithCarriers=buildModel(namedHeadquarters,{...headquartersSettings,left:'10',right:'12'});
+const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
+function hqSurfaceAt(x,y) {
+ ray.ray.origin.set(x,y,10);
+ return ray.intersectObject(hqWithCarriers)[0]?.point.z;
+}
+// Material between the two Xs, between each legend and the flag, and under the mast.
+for (const [x,y] of [[0,20],[-30,-14],[30,-14],[-23,-26]]) {
+ if (!(hqSurfaceAt(x,y)>=3.79))throw Error('Träger oder Mast am Gefechtsstand fehlt');
+}
+for (const [x,y] of [[8,20],[-30,-16],[30,-16],[-18,-26]]) {
+ if (hqSurfaceAt(x,y)!==undefined)throw Error('Gefechtsstand-Träger verläuft außerhalb der vorgesehenen Kontur');
+}
+assertClosedSTL(exportSTL(hqWithCarriers));
+for(const part of [unnamedPart,namedPart,hqWithCarriers]){
  part.geometry.dispose();
  part.material.dispose();
 }
@@ -81,7 +97,7 @@ for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const s
  part.geometry.dispose();
  part.material.dispose();
 }
-console.log('17 STL-Netze mit Hauptquartiernamen geprüft, einschließlich Sonderzeichen.');
+console.log('18 STL-Netze mit Hauptquartiernamen geprüft, einschließlich Lasche, seitlicher Träger und Mast.');
 
 const jfs=renderer('10032700001102030000');
 const jfsPart=buildModel(jfs.asSVG(),{ left:'',right:'',magnets:mags });
@@ -108,7 +124,7 @@ function checkCode(code, options) {
  if (!options && seenSvg.has(svg))return;
  if (!options)seenSvg.add(svg);
  try{
-  const model=buildModel(svg,options??{left:'',right:'',magnets:mags});
+  const model=buildModel(svg,options??{headquarters:code[7]==='2',echelon:code.slice(8,10)!=='00',left:'',right:'',magnets:mags});
   assertClosedSTL(exportSTL(model));
   model.geometry.dispose();
   model.material.dispose();
