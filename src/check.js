@@ -48,7 +48,7 @@ function assertClosedSTL(stl) {
 }
 
 const headquartersCode='10031002210000000000';
-const headquartersSettings={headquarters:true,echelon:true,left:'',right:'',magnets:mags};
+const headquartersSettings={headquarters:true,echelon:'21',left:'',right:'',magnets:mags};
 const unnamedHeadquarters=renderer(headquartersCode).asSVG();
 if(symbolSvg(renderer(headquartersCode),'  ')!==unnamedHeadquarters) {
  throw Error('Ein leerer Hauptquartiername verändert das Symbol');
@@ -69,16 +69,16 @@ assertClosedSTL(namedStl);
 
 const hqWithCarriers=buildModel(namedHeadquarters,{...headquartersSettings,left:'10',right:'12'});
 const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
-function hqSurfaceAt(x,y) {
+function surfaceAt(part,x,y) {
  ray.ray.origin.set(x,y,10);
- return ray.intersectObject(hqWithCarriers)[0]?.point.z;
+ return ray.intersectObject(part)[0]?.point.z;
 }
 // Material between the two Xs, between each legend and the flag, and under the mast.
 for (const [x,y] of [[0,20],[-30,-14],[30,-14],[-23,-26]]) {
- if (!(hqSurfaceAt(x,y)>=3.79))throw Error('Träger oder Mast am Gefechtsstand fehlt');
+ if (!(surfaceAt(hqWithCarriers,x,y)>=3.79))throw Error('Träger oder Mast am Gefechtsstand fehlt');
 }
 for (const [x,y] of [[8,20],[-30,-16],[30,-16],[-18,-26]]) {
- if (hqSurfaceAt(x,y)!==undefined)throw Error('Gefechtsstand-Träger verläuft außerhalb der vorgesehenen Kontur');
+ if (surfaceAt(hqWithCarriers,x,y)!==undefined)throw Error('Gefechtsstand-Träger verläuft außerhalb der vorgesehenen Kontur');
 }
 assertClosedSTL(exportSTL(hqWithCarriers));
 for(const part of [unnamedPart,namedPart,hqWithCarriers]){
@@ -98,6 +98,26 @@ for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const s
  part.material.dispose();
 }
 console.log('18 STL-Netze mit Hauptquartiernamen geprüft, einschließlich Lasche, seitlicher Träger und Mast.');
+
+for(const [echelon,expected] of [['22',3],['23',4]])for(const headquarters of [false,true]) {
+ const code='1003100'+(headquarters?'2':'0')+echelon+'1211000000';
+ const svg=symbolSvg(renderer(code),headquarters?'TAC':'');
+ if((svg.match(/l25,-25/g)||[]).length!==expected)throw Error('Falsches Größenzeichen im SVG: '+echelon);
+ const part=buildModel(svg,{...headquartersSettings,headquarters,echelon,left:'10',right:'12'});
+ assertClosedSTL(exportSTL(part));
+ part.geometry.computeBoundingBox();
+ const y=part.geometry.boundingBox.max.y-3;
+ let count=0, previous=false;
+ for(let i=-140;i<=140;i++){
+  const raised=surfaceAt(part,i/10,y)>4.5;
+  if(raised&&!previous)count++;
+  previous=raised;
+ }
+ if(count!==expected)throw Error('Falsche Anzahl an X auf der STL-Lasche: '+echelon);
+ part.geometry.dispose();
+ part.material.dispose();
+}
+console.log('XXX und XXXX in SVG und STL für Einheiten und Hauptquartiere geprüft.');
 
 const jfs=renderer('10032700001102030000');
 const jfsPart=buildModel(jfs.asSVG(),{ left:'',right:'',magnets:mags });
@@ -124,7 +144,7 @@ function checkCode(code, options) {
  if (!options && seenSvg.has(svg))return;
  if (!options)seenSvg.add(svg);
  try{
-  const model=buildModel(svg,options??{headquarters:code[7]==='2',echelon:code.slice(8,10)!=='00',left:'',right:'',magnets:mags});
+  const model=buildModel(svg,options??{headquarters:code[7]==='2',echelon:code.slice(8,10),left:'',right:'',magnets:mags});
   assertClosedSTL(exportSTL(model));
   model.geometry.dispose();
   model.material.dispose();
@@ -153,7 +173,7 @@ for (const set of sets) {
  }
  console.log(`Katalogbereich ${set} geprüft (${checked} Netze, ${failures.length} Fehler bisher).`);
 }
-for(const hq of ['0','2'])for(const echelon of ['00','14','15','16','17','18','21'])
+for(const hq of ['0','2'])for(const echelon of ['00','14','15','16','17','18','21','22','23'])
  for(const identity of ['1','3','4','6'])for(const status of ['0','1'])
   checkCode('100'+identity+'10'+status+hq+echelon+'1211020000');
 for(const magnets of [{...mags,count:0},{...mags,count:6,length:6},{...mags,shape:'rect',count:3,length:8,width:6,height:3}])

@@ -163,7 +163,7 @@ export function roundedRectangle(section, own, [width, height], center = [0, 0])
  return own(own(inset.offset(diameter / 2, 'Round', 2, 32)).translate(center));
 }
 
-export function symbolSections(svg, font, section, own, { headquarters, echelon } = {}) {
+export function symbolSections(svg, font, section, own, { headquarters, echelon = '00' } = {}) {
  const layers = paintedLayers(svg, font);
  if (!layers.length) throw Error('Für dieses Zeichen fehlt eine druckbare Kontur.');
  const coloredFrame = layers[0].frame ? layers[0] : null;
@@ -172,6 +172,8 @@ export function symbolSections(svg, font, section, own, { headquarters, echelon 
  const minY = Math.min(...footprintPoints.map(p => p[1])), maxY = Math.max(...footprintPoints.map(p => p[1]));
  const width = maxX - minX, height = maxY - minY;
  const unitLayout = Boolean(headquarters && coloredFrame);
+ const wideEchelon = echelon === '22' || echelon === '23';
+ const hasEchelonTab = Boolean(coloredFrame && echelon !== '00' && (unitLayout || wideEchelon));
  const standardPlate = unitLayout && near(width, 150) && near(height, 100);
  const scale = Math.min(50 / width, 30 / height, 0.7);
  // On the standard 50 × 30 unit plate, the original frame has a 2 mm margin.
@@ -188,13 +190,13 @@ export function symbolSections(svg, font, section, own, { headquarters, echelon 
  for (const layer of layers) {
   if (layer === coloredFrame) continue;
   const paint = create(layer.polygons);
-  if (unitLayout && layer.fill === 'ink' && !paint.isEmpty()) {
+  if ((unitLayout || hasEchelonTab) && layer.fill === 'ink' && !paint.isEmpty()) {
    const { min, max } = paint.bounds();
-   if (echelon && min[1] > frameTop + 1) {
+   if (hasEchelonTab && min[1] > frameTop + 1) {
     echelonMarks.push(paint);
     continue;
    }
-   if (layer.stroke && max[0] - min[0] < 2 && near((min[0] + max[0]) / 2, frameLeft) && min[1] < -frameTop - 5) {
+   if (unitLayout && layer.stroke && max[0] - min[0] < 2 && near((min[0] + max[0]) / 2, frameLeft) && min[1] < -frameTop - 5) {
     staff = paint;
     continue;
    }
@@ -226,11 +228,13 @@ export function symbolSections(svg, font, section, own, { headquarters, echelon 
  }
  if (echelonMarks.length) {
   const top = main.bounds().max[1];
-  supported.push(roundedRectangle(section, own, [14, 8], [0, top + 2]));
   const marks = own(section.union(echelonMarks));
   const { min, max } = marks.bounds();
+  const markWidth = max[0] - min[0];
+  const fit = Math.min((wideEchelon ? 26 : 12) / markWidth, 4.6 / (max[1] - min[1]));
+  const tabWidth = Math.max(14, markWidth * fit + 2);
+  supported.push(roundedRectangle(section, own, [tabWidth, 8], [0, top + 2]));
   const centered = own(marks.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2]));
-  const fit = Math.min(12 / (max[0] - min[0]), 4.6 / (max[1] - min[1]));
   const onTab = own(own(centered.scale(fit)).translate([0, top + 3]));
   raised = own(raised.add(onTab));
  }
