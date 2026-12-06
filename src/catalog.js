@@ -1,6 +1,11 @@
 import ms from 'milsymbol';
 import { app6d } from 'stanag-app6';
 
+export const unitEchelons = [
+ ['00', 'Keine'], ['14', 'Zug'], ['15', 'Kompanie'], ['16', 'Bataillon'],
+ ['17', 'Regiment'], ['18', 'Brigade'], ['21', 'Division'], ['22', 'Heer (XXX)'], ['23', 'Armee (XXXX)']
+];
+
 export function entriesFor(set) {
  return (app6d[set]?.mainIcon || []).filter(row =>
   /^\d{6}$/.test(row.Code || '') &&

@@ -163,7 +163,7 @@ export function roundedRectangle(section, own, [width, height], center = [0, 0])
  return own(own(inset.offset(diameter / 2, 'Round', 2, 32)).translate(center));
 }
 
-export function symbolSections(svg, font, section, own, { headquarters, echelon = '00' } = {}) {
+export function symbolSections(svg, font, section, own, { set, headquarters, echelon = '00' } = {}) {
  const layers = paintedLayers(svg, font);
  if (!layers.length) throw Error('Für dieses Zeichen fehlt eine druckbare Kontur.');
  const coloredFrame = layers[0].frame ? layers[0] : null;
@@ -171,9 +171,9 @@ export function symbolSections(svg, font, section, own, { headquarters, echelon 
  const minX = Math.min(...footprintPoints.map(p => p[0])), maxX = Math.max(...footprintPoints.map(p => p[0]));
  const minY = Math.min(...footprintPoints.map(p => p[1])), maxY = Math.max(...footprintPoints.map(p => p[1]));
  const width = maxX - minX, height = maxY - minY;
- const unitLayout = Boolean(headquarters && coloredFrame);
+ const unitLayout = Boolean(coloredFrame && (headquarters || set === '10' || set === '11'));
  const wideEchelon = echelon === '22' || echelon === '23';
- const hasEchelonTab = Boolean(coloredFrame && echelon !== '00' && (unitLayout || wideEchelon));
+ const hasEchelonTab = unitLayout && echelon !== '00';
  const standardPlate = unitLayout && near(width, 150) && near(height, 100);
  const scale = Math.min(50 / width, 30 / height, 0.7);
  // On the standard 50 × 30 unit plate, the original frame has a 2 mm margin.
@@ -190,13 +190,13 @@ export function symbolSections(svg, font, section, own, { headquarters, echelon 
  for (const layer of layers) {
   if (layer === coloredFrame) continue;
   const paint = create(layer.polygons);
-  if ((unitLayout || hasEchelonTab) && layer.fill === 'ink' && !paint.isEmpty()) {
+  if ((hasEchelonTab || headquarters) && unitLayout && layer.fill === 'ink' && !paint.isEmpty()) {
    const { min, max } = paint.bounds();
    if (hasEchelonTab && min[1] > frameTop + 1) {
     echelonMarks.push(paint);
     continue;
    }
-   if (unitLayout && layer.stroke && max[0] - min[0] < 2 && near((min[0] + max[0]) / 2, frameLeft) && min[1] < -frameTop - 5) {
+   if (headquarters && layer.stroke && max[0] - min[0] < 2 && near((min[0] + max[0]) / 2, frameLeft) && min[1] < -frameTop - 5) {
     staff = paint;
     continue;
    }
@@ -214,6 +214,7 @@ export function symbolSections(svg, font, section, own, { headquarters, echelon 
  const extra = own(raised.subtract(main));
  const supported = [main, own(raised.offset(RIM, 'Round', 2, 32))];
  for (const piece of ownAll(extra.decompose(), own)) {
+  if (piece.isEmpty()) continue;
   const { min, max } = piece.bounds();
   const point = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2];
   // Connect each remaining exterior mark to the nearest frame edge.

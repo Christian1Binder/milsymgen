@@ -5,13 +5,19 @@ import factory from 'manifold-3d';
 import { readFileSync } from 'node:fs';
 import ms from 'milsymbol';
 import { unzipSync } from 'fflate';
-import { entriesFor, modifierOptions, renderer } from './catalog.js';
+import { entriesFor, modifierOptions, renderer, unitEchelons } from './catalog.js';
 import { symbolSvg } from './headquarters.js';
 import { withDesignations } from './designations.js';
 globalThis.DOMParser=DOMParser;
 globalThis.XMLSerializer=XMLSerializer;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
 const mags={shape:'round',count:1,length:10,width:10,height:2,tolerance:.3};
+function settingsFor(code, extra = {}) {
+ return {
+  set:code.slice(4,6), headquarters:code[7]==='2', echelon:code.slice(8,10),
+  left:'', right:'', magnets:mags, ...extra
+ };
+}
 const m=magnetLayout(mags);if(m.length!==1||m[0].x!==0||m[0].y!==0||Math.abs(m[0].z-2.2)>1e-8)throw Error('Magnetmaße falsch');
 if(plateHeight(m)!==3.8||plateHeight(magnetLayout({...mags,height:3}))!==4.8)throw Error('Plattenhöhe wird nicht korrekt angepasst');
 for(const side of [-1,1])for(const label of ['2','12','345','D/F']){const t=textInfo(label,side);if(t.textMin-t.carrierMin<1.99||t.carrierMax-t.textMax<1.99)throw Error('Beschriftungsträger zu schmal: '+label);}
@@ -26,7 +32,7 @@ for(const entry of templates){
  const symbol=renderer('10031000'+levels[entry.ebene]+entry.entity_code+'0000');
  if(!symbol)throw Error('Ungültiger SIDC '+entry.bezeichnung);
  const artwork=symbol.asSVG();
- const settings={left:entry.kennzeichen_links||'',right:entry.uebergeordnet_rechts||'',magnets:mags};
+ const settings=settingsFor(symbol.options.sidc,{left:entry.kennzeichen_links||'',right:entry.uebergeordnet_rechts||''});
  assertDesignations(symbol,artwork,settings);
  const result=buildModel(artwork,settings);
  const g=result.geometry;
@@ -86,7 +92,7 @@ function assertDesignations(symbol, artwork, settings) {
 }
 
 const headquartersCode='10031002210000000000';
-const headquartersSettings={headquarters:true,echelon:'21',left:'',right:'',magnets:mags};
+const headquartersSettings=settingsFor(headquartersCode);
 const unnamedHeadquarters=renderer(headquartersCode).asSVG();
 if(symbolSvg(renderer(headquartersCode),'  ')!==unnamedHeadquarters) {
  throw Error('Ein leerer Hauptquartiername verändert das Symbol');
@@ -140,7 +146,7 @@ for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const s
  const svg=symbolSvg(renderer(code),name);
  const label=new DOMParser().parseFromString(svg,'image/svg+xml').getElementsByTagName('text')[0];
  if(label?.textContent!==name || svg.includes('<West>'))throw Error('Hauptquartiername wurde nicht als Text übernommen');
- const part=buildModel(svg,headquartersSettings);
+ const part=buildModel(svg,settingsFor(code));
  assertClosedSTL(exportSTL(part));
  part.geometry.dispose();
  part.material.dispose();
@@ -151,7 +157,7 @@ for(const [echelon,expected] of [['22',3],['23',4]])for(const headquarters of [f
  const code='1003100'+(headquarters?'2':'0')+echelon+'1211000000';
  const svg=symbolSvg(renderer(code),headquarters?'TAC':'');
  if((svg.match(/l25,-25/g)||[]).length!==expected)throw Error('Falsches Größenzeichen im SVG: '+echelon);
- const part=buildModel(svg,{...headquartersSettings,headquarters,echelon,left:'10',right:'12'});
+ const part=buildModel(svg,settingsFor(code,{left:'10',right:'12'}));
  assertClosedSTL(exportSTL(part));
  part.geometry.computeBoundingBox();
  const y=part.geometry.boundingBox.max.y-3;
@@ -166,6 +172,56 @@ for(const [echelon,expected] of [['22',3],['23',4]])for(const headquarters of [f
  part.material.dispose();
 }
 console.log('XXX und XXXX in SVG und STL für Einheiten und Hauptquartiere geprüft.');
+
+const extended=process.argv.includes('--catalog');
+function checkUnitLayout(code, left, right) {
+ const symbol=renderer(code), settings=settingsFor(code,{left,right});
+ const svg=symbolSvg(symbol,settings.headquarters?'TAC':'');
+ const part=buildModel(svg,settings);
+ try {
+  assertClosedSTL(exportSTL(part));
+  const { bbox }=symbol.metadata.baseGeometry;
+  const scale=Math.min(50/bbox.width(),30/bbox.height(),.7);
+  const own=code[3]==='3';
+  const halfWidth=own?25:bbox.width()*scale/2+.8;
+  const top=own?15:bbox.height()*scale/2+.8;
+  const tab=settings.echelon!=='00';
+  const materialAt=(x,y)=>(surfaceAt(part,x,y)??0)>=3.79;
+  for (const x of [-4,0,4]) {
+   if (materialAt(x,top+3)!==tab) throw Error('Gemeinsame Größenlasche fehlt: '+code);
+  }
+  for (const [sign,text] of [[-1,left],[1,right]]) {
+   const x=sign*(halfWidth+3);
+   if (materialAt(x,-top+1.5)!==Boolean(text) || materialAt(x,-top-1)) {
+    throw Error('Kennungsträger ist nicht bündig oder unerwartet vorhanden: '+code);
+   }
+  }
+  part.geometry.computeBoundingBox();
+  const bounds=part.geometry.boundingBox;
+  const topTolerance=own || tab ? .13 : .65;
+  if (Math.abs(bounds.max.y-(top+(tab?6:0)))>topTolerance) {
+   throw Error('Höhe der Grundform oder Lasche stimmt nicht: '+code+' · '+bounds.max.y+' mm');
+  }
+  if ((bounds.min.y<-20)!==settings.headquarters) throw Error('Fahnenmast fehlt oder ist unerwartet vorhanden: '+code);
+ } finally {
+  part.geometry.dispose();
+  part.material.dispose();
+ }
+}
+
+if (extended) {
+ let layouts=0;
+ for (const [set,entity] of [['10','111000'],['11','110200']])
+  for (const identity of ['1','3','4','6'])for (const status of ['0','1'])
+   for (const headquarters of ['0','2'])for (const [echelon] of unitEchelons)
+    for (const [left,right] of [['',''],['srvZg',''],['','2'],['srvZg','2']]) {
+     checkUnitLayout('100'+identity+set+status+headquarters+echelon+entity+'0000',left,right);
+     layouts++;
+    }
+ console.log(`${layouts} Einheitenkombinationen auf Lasche, Kennungsträger und Mast geprüft.`);
+} else {
+ checkUnitLayout('10031000141110000000','srvZg','2');
+}
 
 const jfs=renderer('10032700001102030000');
 const jfsPart=buildModel(jfs.asSVG(),{ left:'',right:'',magnets:mags });
@@ -193,7 +249,7 @@ function checkCode(code, options) {
  if (!options)seenSvg.add(svg);
  try{
   assertDesignations(symbol,svg,{left:'10',right:'D/F 2'});
-  const model=buildModel(svg,options??{headquarters:code[7]==='2',echelon:code.slice(8,10),left:'',right:'',magnets:mags});
+  const model=buildModel(svg,settingsFor(code,options));
   assertClosedSTL(exportSTL(model));
   model.geometry.dispose();
   model.material.dispose();
@@ -203,7 +259,6 @@ function checkCode(code, options) {
   if(failures.length<=18)console.error('SVG/STL-Prüffehler',code,error.message);
  }
 }
-const extended=process.argv.includes('--catalog');
 if(process.env.MILSYM_TEST_SIDC){
  for(const code of process.env.MILSYM_TEST_SIDC.split(','))checkCode(code);
  if(failures.length)throw Error('Gezielte Geometrieprüfung fehlgeschlagen');
@@ -222,7 +277,7 @@ for (const set of sets) {
  }
  console.log(`Katalogbereich ${set} geprüft (${checked} Netze, ${failures.length} Fehler bisher).`);
 }
-for(const hq of ['0','2'])for(const echelon of ['00','14','15','16','17','18','21','22','23'])
+for(const hq of ['0','2'])for(const [echelon] of unitEchelons)
  for(const identity of ['1','3','4','6'])for(const status of ['0','1'])
   checkCode('100'+identity+'10'+status+hq+echelon+'1211020000');
 for(const magnets of [{...mags,count:0},{...mags,count:6,length:6},{...mags,shape:'rect',count:3,length:8,width:6,height:3}])

@@ -16,7 +16,7 @@ Die angezeigte lokale Adresse mit `/src/index.html` im Browser öffnen. `npm run
 ## Druck
 
 Mit „Stab / Hauptquartier“ erscheint das optionale Feld „Spezial-C2-Hauptquartiername“. Der Name mit bis zu 16 Zeichen ersetzt das Innenzeichen und erscheint in der SVG-Datei und als Relief im STL.
-Das STL für Gefechtsstände in der rechteckigen Einheitenform übernimmt die 50 × 30 mm Grundplatte, die obere Lasche und die unten bündigen Kennungsträger der Originalvorlagen. Der Stab sitzt als schmaler Mast links. Die Lasche erscheint bei gewählter Größenordnung, die seitlichen Träger bei eingetragener Kennung.
+Neu erzeugte rechteckige Einheitensymbole übernehmen die 50 × 30 mm Grundplatte und die unten bündigen Kennungsträger der Originalvorlagen. Alle Größenzeichen, einschließlich der drei Zugpunkte, sitzen auf einer gemeinsamen oberen Lasche. Bei einem Hauptquartier ergänzt ein schmaler Mast links die Druckform. Die Lasche erscheint bei gewählter Größenordnung, die seitlichen Träger bei eingetragener Kennung.
 
 Bei unveränderter Vorlagenauswahl und Standardmagnet wird die Original-STL-Datei bytegenau ausgegeben. Werden nur Magnete geändert, wird die ursprüngliche Kammer aufgefüllt und eine neue Kammer aus dem ursprünglichen Volumen ausgeschnitten. Bei Bedarf wird der Grundkörper höher. Änderungen an Symbol oder Kennungen erzeugen ein neues Modell. Dessen Träger folgt der Symbolkontur mit einem schmalen Rand. Zeichenmerkmale, Kennungen und Magnetkammern erhalten jeweils die erforderliche Trägerfläche. Bei Originalvorlagen gelten die Maße des ZIP.
 
