@@ -1,5 +1,6 @@
 import { ShapeGeometry } from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
+import { headquartersFont, headquartersFontFamily } from './headquarters.js';
 
 function polygons(geometry, transform = (x, y) => [x, y]) {
  const points = geometry.getAttribute('position'), index = geometry.getIndex(), result = [];
@@ -125,7 +126,8 @@ function paintedLayers(svg, font) {
    }
   }
   if (node.localName === 'text') {
-   const { polygons: glyphs, bounds, advance } = lettering(font, node.textContent, Number(node.getAttribute('font-size')) || 20);
+   const textFont = node.getAttribute('font-family') === headquartersFontFamily ? headquartersFont : font;
+   const { polygons: glyphs, bounds, advance } = lettering(textFont, node.textContent, Number(node.getAttribute('font-size')) || 20);
    if (bounds) {
     const x = Number(node.getAttribute('x')), y = Number(node.getAttribute('y'));
     const anchor = node.getAttribute('text-anchor');

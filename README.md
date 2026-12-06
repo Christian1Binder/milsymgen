@@ -15,6 +15,8 @@ Die angezeigte lokale Adresse mit `/src/index.html` im Browser öffnen. `npm run
 
 ## Druck
 
+Mit „Stab / Hauptquartier“ erscheint das optionale Feld „Spezial-C2-Hauptquartiername“. Der Name mit bis zu 16 Zeichen ersetzt das Innenzeichen und erscheint in der SVG-Datei und als Relief im STL.
+
 Bei unveränderter Vorlagenauswahl und Standardmagnet wird die Original-STL-Datei bytegenau ausgegeben. Werden nur Magnete geändert, wird die ursprüngliche Kammer aufgefüllt und eine neue Kammer aus dem ursprünglichen Volumen ausgeschnitten. Bei Bedarf wird der Grundkörper höher. Änderungen an Symbol oder Kennungen erzeugen ein neues Modell. Dessen Träger folgt der Symbolkontur mit einem schmalen Rand. Zeichenmerkmale, Kennungen und Magnetkammern erhalten jeweils die erforderliche Trägerfläche. Bei Originalvorlagen gelten die Maße des ZIP.
 
 Standard: 3,8 mm Körper, 0,8 mm Relief, geschlossene Magnetkammer ab Z = 0,8 mm. Für einen 10 × 2 mm Magneten mit 0,3 mm Seitentoleranz ist die Kammer 10,3 × 2,2 mm; Einlegepause nach Z = 3,0 mm und Farbwechsel bei Z = 3,8 mm. Höhenzugabe in der Kammer ist auf maximal 0,2 mm begrenzt; bei höheren Magneten wächst der Körper automatisch in 0,2-mm-Schritten, sodass mindestens 0,8 mm Deckschicht bleibt. Die Oberfläche zeigt die berechneten Höhen an. Größere oder überlappende Magnete werden abgelehnt.
@@ -30,3 +32,4 @@ Der Katalog verwendet milsymbol 2.2.0 und stanag-app6 0.2.0. SVG und STL stehen 
 ## Drittanbieter
 
 Die Anwendung verwendet die MIT-lizenzierten Pakete `milsymbol`, `stanag-app6`, `three` und `manifold-3d`; ihre jeweiligen Lizenztexte liegen nach `npm ci` in den Paketverzeichnissen. Das SVG-Rendering stammt von [Spatial Illusions](https://github.com/spatialillusions/milsymbol).
+Für das Hauptquartierrelief verwendet sie Droid Sans Bold (Apache 2.0). Der Lizenzhinweis ist in den aus der Anwendung herunterladbaren Druckhinweisen enthalten.

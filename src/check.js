@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import ms from 'milsymbol';
 import { unzipSync } from 'fflate';
 import { entriesFor, modifierOptions, renderer } from './catalog.js';
+import { symbolSvg } from './headquarters.js';
 globalThis.DOMParser=DOMParser;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
 const mags={shape:'round',count:1,length:10,width:10,height:2,tolerance:.3};
@@ -44,6 +45,43 @@ function assertClosedSTL(stl) {
  }
  if([...edges.values()].some(([count,sign])=>count!==2||sign!==0))throw Error('STL-Netz hat offene oder überlagerte Kanten');
 }
+
+const headquartersCode='10031002210000000000';
+const headquartersSettings={left:'',right:'',magnets:mags};
+const unnamedHeadquarters=renderer(headquartersCode).asSVG();
+if(symbolSvg(renderer(headquartersCode),'  ')!==unnamedHeadquarters) {
+ throw Error('Ein leerer Hauptquartiername verändert das Symbol');
+}
+const namedHeadquarters=symbolSvg(renderer(headquartersCode),' MAIN ');
+if(symbolSvg(renderer('10031002211211000000'),'MAIN')!==namedHeadquarters) {
+ throw Error('Das Innenzeichen überlagert den Hauptquartiernamen');
+}
+const mainLabel=new DOMParser().parseFromString(namedHeadquarters,'image/svg+xml').getElementsByTagName('text')[0];
+if(mainLabel?.textContent!=='MAIN'||mainLabel.getAttribute('text-anchor')!=='middle') {
+ throw Error('Der Hauptquartiername fehlt im SVG');
+}
+const unnamedPart=buildModel(unnamedHeadquarters,headquartersSettings);
+const namedPart=buildModel(namedHeadquarters,headquartersSettings);
+const unnamedStl=exportSTL(unnamedPart),namedStl=exportSTL(namedPart);
+if(namedStl.byteLength<=unnamedStl.byteLength)throw Error('Das Namensrelief fehlt im STL');
+assertClosedSTL(namedStl);
+for(const part of [unnamedPart,namedPart]){
+ part.geometry.dispose();
+ part.material.dispose();
+}
+for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const status of ['0','1']) {
+ const entity=set==='10'?'121100':'110200';
+ const code='100'+identity+set+status+'221'+entity+'0000';
+ const name='FÜ & <West> 1234';
+ const svg=symbolSvg(renderer(code),name);
+ const label=new DOMParser().parseFromString(svg,'image/svg+xml').getElementsByTagName('text')[0];
+ if(label?.textContent!==name || svg.includes('<West>'))throw Error('Hauptquartiername wurde nicht als Text übernommen');
+ const part=buildModel(svg,headquartersSettings);
+ assertClosedSTL(exportSTL(part));
+ part.geometry.dispose();
+ part.material.dispose();
+}
+console.log('17 STL-Netze mit Hauptquartiernamen geprüft, einschließlich Sonderzeichen.');
 
 const jfs=renderer('10032700001102030000');
 const jfsPart=buildModel(jfs.asSVG(),{ left:'',right:'',magnets:mags });
