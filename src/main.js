@@ -7,7 +7,7 @@ import { buildModel, originalModel, exportSTL, magnetLayout, plateHeight, initGe
 import manifoldFactory from 'manifold-3d';
 import manifoldWasm from 'manifold-3d/manifold.wasm?url';
 import originalsUrl from './assets/originale.zip?url';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
 import templates from '../public/Zuordnung.json';
 import printNotes from '../public/Druckhinweise_und_Quellen.txt?raw';
 import headquartersFontNotice from '../node_modules/three/examples/fonts/droid/NOTICE?raw';
@@ -231,3 +231,70 @@ $('build').onclick=async()=>{
 $('download').onclick=()=>{if(model)save(model.originalBytes||exportSTL(model),safeName()+'.stl','model/stl');};
 const geometryReady=initGeometry(manifoldFactory,{locateFile:()=>manifoldWasm});
 $('widthLabel').hidden=true;setModifiers();list('121100');
+
+// Collection and personal libraries are kept separately from built-in presets.
+const collectionKey='milsymgen-collection-v1';
+let collectionState;
+try { collectionState=JSON.parse(localStorage.getItem(collectionKey)) || {cart:[],libraries:[]}; }
+catch { collectionState={cart:[],libraries:[]}; }
+if(!Array.isArray(collectionState.cart)||!Array.isArray(collectionState.libraries)) collectionState={cart:[],libraries:[]};
+const fields=['preset','set','entity','identity','status','echelon','hq','mod1','mod2','name','left','right','unitName','shape','count','length','width','height','tolerance'];
+const persistCollection=()=>localStorage.setItem(collectionKey,JSON.stringify(collectionState));
+function captureSymbol(){
+ if(!currentSymbol) throw Error('Bitte zuerst ein gültiges Symbol auswählen.');
+ return {id:crypto.randomUUID(),createdAt:new Date().toISOString(),values:Object.fromEntries(fields.map(id=>[id,$(id).value])),sidc:code(),svg:currentSymbol.svg,artwork:currentSymbol.artwork,settings:settings(),original:selectedOriginal()?.datei||null};
+}
+function restoreSymbol(item){
+ const v=item.values;$('preset').value=v.preset||'';$('set').value=v.set;setModifiers();$('search').value='';list(v.entity);
+ for(const id of fields) if(id!=='set'&&id!=='entity'&&id!=='preset') $(id).value=v[id]??'';
+ $('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';update();setWorkspaceView('generator');window.scrollTo({top:0,behavior:'smooth'});
+}
+const collectionPanel=document.createElement('section');collectionPanel.className='panel';
+document.querySelector('main').append(collectionPanel);
+function drawCollection(){
+ collectionPanel.innerHTML=`<div class="collection-heading"><div><span class="collection-eyebrow">SAMMELN & SICHERN</span><h2>4 · Sammelkorb und Bibliotheken</h2><p class="hint">Symbole mit ihren Einstellungen lokal sammeln und als Paket exportieren.</p></div><button id="collectAdd">＋ Aktuelles Symbol sammeln</button></div><div class="collection-grid"><section class="collection-box"><h3>Sammelkorb <span class="collection-count">${collectionState.cart.length}</span></h3><p class="hint">Wähle die Symbole für Bibliothek oder Export aus.</p><div id="cartRows"></div><div class="actions"><button id="cartSave">Auswahl in Bibliothek speichern</button></div><fieldset class="export-options"><legend>ZIP-Paket · Formate</legend><label><input id="zipSvg" type="checkbox" checked> SVG</label><label><input id="zipPng" type="checkbox" checked> PNG</label><label><input id="zipStl" type="checkbox" checked> STL</label><small>JSON und CSV sind immer enthalten.</small></fieldset><button id="cartZip">Auswahl als ZIP exportieren</button><p id="collectionStatus" role="status" aria-live="polite"></p></section><section class="collection-box"><h3>Eigene Bibliotheken</h3><div class="actions"><button id="libraryNew">＋ Neue Bibliothek</button><button id="libraryImport">Importieren</button></div><div id="libraryRows"></div></section></div>`;
+ const row=(item,index,lib)=>`<div class="collection-item"><div class="item-main">${lib===null?`<input type="checkbox" data-select="${index}" ${item.selected===false?'':'checked'} aria-label="${esc(item.values.name||'Symbol')} auswählen">`:''}<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.svg)}" alt=""><div><strong>${esc(item.values.name||'Symbol')}</strong><small>${esc(item.sidc)}</small></div></div><div class="item-actions"><button data-edit="${index}" data-lib="${lib??''}">Bearbeiten</button>${lib!==null?`<button data-tocart="${index}" data-lib="${lib}">Zum Sammelkorb</button><button data-oneexport="${index}" data-lib="${lib}">Exportieren</button>`:`<button data-move="${index}" data-dir="-1" aria-label="Nach oben">↑</button><button data-move="${index}" data-dir="1" aria-label="Nach unten">↓</button>`}<button data-duplicate="${index}" data-lib="${lib??''}">Duplizieren</button><button data-rename="${index}" data-lib="${lib??''}">Umbenennen</button><button data-remove="${index}" data-lib="${lib??''}">Entfernen</button></div></div>`;
+ $('cartRows').innerHTML=collectionState.cart.map((x,i)=>row(x,i,null)).join('')||'<p>Sammelkorb ist leer.</p>';
+ $('libraryRows').innerHTML=collectionState.libraries.map((l,i)=>`<article><h4>${esc(l.name)}</h4><button data-librename="${i}">Bibliothek umbenennen</button> <button data-libexport="${i}">Bibliothek exportieren</button> ${l.items.map((x,j)=>row(x,j,i)).join('')}</article>`).join('')||'<p>Noch keine eigenen Bibliotheken.</p>';
+ const chooseLabel=document.createElement('label');chooseLabel.htmlFor='cartLibrary';chooseLabel.textContent='Zielbibliothek';const choose=document.createElement('select');choose.id='cartLibrary';choose.innerHTML='<option value="">Bibliothek auswählen …</option>'+collectionState.libraries.map((l,i)=>`<option value="${i}">${esc(l.name)}</option>`).join('');$('cartSave').parentElement.before(chooseLabel,choose);
+ $('collectAdd').onclick=()=>{try{const x=captureSymbol();if(collectionState.cart.some(y=>JSON.stringify(y.values)===JSON.stringify(x.values))&&!confirm('Dieses Symbol ist bereits im Sammelkorb. Trotzdem hinzufügen?'))return;collectionState.cart.push(x);persistCollection();drawCollection();}catch(e){alert(e.message);}};
+ $('libraryNew').onclick=()=>{const name=prompt('Name der Bibliothek:');if(name?.trim()){collectionState.libraries.push({name:name.trim(),items:[]});persistCollection();drawCollection();}};
+ $('libraryImport').onclick=()=>{const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const l=JSON.parse(await input.files[0].text());if(l.format!=='milsymgen-library-v1'||!Array.isArray(l.items)||l.items.some(x=>!x.values||typeof x.sidc!=='string'))throw Error('Ungültige Bibliothek');collectionState.libraries.push({name:String(l.name||'Import'),items:l.items});persistCollection();drawCollection();}catch(e){alert('Import fehlgeschlagen: '+e.message);}};input.click();};
+ $('cartSave').onclick=()=>{if(!collectionState.libraries.length)return alert('Bitte zuerst eine Bibliothek erstellen.');const choice=$('cartLibrary').value;if(choice==='')return alert('Bitte eine Zielbibliothek auswählen.');const lib=collectionState.libraries[Number(choice)],selected=collectionState.cart.filter(x=>x.selected!==false);if(!selected.length)return alert('Bitte mindestens ein Symbol auswählen.');if(!lib)return alert('Die Bibliothek ist nicht mehr verfügbar.');lib.items.push(...structuredClone(selected));persistCollection();drawCollection();$('collectionStatus').textContent=selected.length+' Symbol(e) in „'+lib.name+'“ gespeichert.';};
+ collectionPanel.querySelectorAll('[data-select]:not([disabled])').forEach(b=>b.onchange=()=>{collectionState.cart[+b.dataset.select].selected=b.checked;persistCollection();});
+ collectionPanel.querySelectorAll('[data-tocart]').forEach(b=>b.onclick=()=>{const item=structuredClone(collectionState.libraries[+b.dataset.lib].items[+b.dataset.tocart]);item.id=crypto.randomUUID();item.selected=true;collectionState.cart.push(item);persistCollection();drawCollection();});
+ collectionPanel.querySelectorAll('[data-oneexport]').forEach(b=>b.onclick=()=>exportCollection([collectionState.libraries[+b.dataset.lib].items[+b.dataset.oneexport]]));
+ collectionPanel.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{const i=+b.dataset.move,j=i+(+b.dataset.dir),a=collectionState.cart;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];persistCollection();drawCollection();});
+ collectionPanel.querySelectorAll('[data-edit],[data-duplicate],[data-rename],[data-remove]').forEach(b=>b.onclick=()=>{const lib=b.dataset.lib===''?null:collectionState.libraries[+b.dataset.lib],items=lib?lib.items:collectionState.cart,key=['edit','duplicate','rename','remove'].find(k=>b.dataset[k]!==undefined),i=+b.dataset[key],item=items[i];if(key==='edit'){restoreSymbol(item);document.querySelector('#editActions')?.remove();const actions=document.createElement('div');actions.id='editActions';actions.className='actions';const copy=document.createElement('button');copy.textContent='Als neue Variante speichern';actions.append(copy);const commit=replace=>{try{const x=captureSymbol();if(replace){if(!confirm('Diesen eigenen Eintrag wirklich ersetzen?'))return;items[i]=x;}else items.push(x);persistCollection();actions.remove();drawCollection();}catch(e){alert(e.message);}};copy.onclick=()=>commit(false);if(lib){const replace=document.createElement('button');replace.textContent='Diesen Eintrag ersetzen';replace.onclick=()=>commit(true);actions.append(replace);}const cancel=document.createElement('button');cancel.textContent='Bearbeitung abbrechen';cancel.onclick=()=>actions.remove();actions.append(cancel);$('symbol').after(actions);}if(key==='duplicate')items.push({...structuredClone(item),id:crypto.randomUUID()});if(key==='rename'){const n=prompt('Neuer Name:',item.values.name);if(n?.trim())item.values.name=n.trim();}if(key==='remove'&&confirm('Eintrag entfernen?'))items.splice(i,1);persistCollection();drawCollection();});
+ collectionPanel.querySelectorAll('[data-librename]').forEach(b=>b.onclick=()=>{const l=collectionState.libraries[+b.dataset.librename],n=prompt('Neuer Name:',l.name);if(n?.trim()){l.name=n.trim();persistCollection();drawCollection();}});
+ collectionPanel.querySelectorAll('[data-libexport]').forEach(b=>b.onclick=()=>{const l=collectionState.libraries[+b.dataset.libexport];save(JSON.stringify({format:'milsymgen-library-v1',...l},null,2),'symbolbibliothek.json','application/json');});
+ $('cartZip').onclick=()=>exportCollection();
+}
+async function exportCollection(chosen){
+ const items=chosen||collectionState.cart.filter(x=>x.selected!==false), formats=['Svg','Png','Stl'].filter(x=>$('zip'+x).checked),status=$('collectionStatus');
+ if(!items.length||!formats.length){status.textContent='Bitte Symbole und mindestens ein Format auswählen.';return;}
+ const files={},errors=[];
+ for(let i=0;i<items.length;i++){
+  const x=items[i],base=String(i+1).padStart(3,'0')+'_'+(x.values.name||'Symbol').replace(/[^a-z0-9_-]+/gi,'_').slice(0,60);
+  status.textContent=`Exportiere ${i+1} von ${items.length} …`;await new Promise(r=>setTimeout(r,0));
+  for(const f of formats)try{
+   if(f==='Svg')files['svg/'+base+'.svg']=strToU8(x.svg);
+   if(f==='Png'){const img=new Image(),url=URL.createObjectURL(new Blob([x.svg],{type:'image/svg+xml'}));try{await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error('SVG konnte nicht geladen werden'));img.src=url;});const c=document.createElement('canvas');c.width=img.naturalWidth||512;c.height=img.naturalHeight||512;c.getContext('2d').drawImage(img,0,0);const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!blob)throw Error('PNG konnte nicht erstellt werden');files['png/'+base+'.png']=new Uint8Array(await blob.arrayBuffer());}finally{URL.revokeObjectURL(url);}}
+   if(f==='Stl'){await geometryReady;const preset=templates.find(p=>p.datei===x.original),bytes=preset?await originalBytes(preset):null,part=bytes?originalModel(bytes,x.settings):buildModel(x.artwork,x.settings);try{const stl=part.originalBytes||exportSTL(part);files['stl/'+base+'.stl']=new Uint8Array(stl.buffer||stl,stl.byteOffset||0,stl.byteLength);}finally{part.geometry.dispose();part.material.dispose();}}
+  }catch(e){errors.push(`${x.values.name} (${f}): ${e.message}`);}
+ }
+ files['bibliothek.json']=strToU8(JSON.stringify({format:'milsymgen-library-v1',name:'Export',items},null,2));
+ const csv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';files['verzeichnis.csv']=strToU8('\ufeffName,SIDC\r\n'+items.map(x=>[x.values.name,x.sidc].map(csv).join(',')).join('\r\n'));
+ if(errors.length)files['fehler.txt']=strToU8(errors.join('\n'));save(zipSync(files),'symbolpaket.zip','application/zip');status.textContent=errors.length?'Export mit Fehlern: '+errors.join('; '):'ZIP-Export abgeschlossen.';
+}
+drawCollection();
+
+// Workspace navigation keeps the existing generator and its 3D controls intact.
+const workspaceNav=document.createElement('nav');
+workspaceNav.className='workspace-nav';workspaceNav.setAttribute('aria-label','Arbeitsbereiche');
+workspaceNav.innerHTML='<div class="workspace-caption">ARBEITSBEREICH</div><button type="button" data-workspace="generator">Symbol erstellen</button><button type="button" data-workspace="cart">Sammelkorb <span id="navCartCount"></span></button><button type="button" data-workspace="libraries">Meine Bibliotheken</button><p class="workspace-note">Alle Symbole und Einstellungen bleiben lokal auf diesem Gerät.</p>';
+document.querySelector('main').before(workspaceNav);
+function setWorkspaceView(view){document.body.dataset.workspace=view;workspaceNav.querySelectorAll('[data-workspace]').forEach(b=>{const active=b.dataset.workspace===view;b.classList.toggle('is-current',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});const badge=document.getElementById('navCartCount');if(badge)badge.textContent=String(collectionState.cart.length);}
+workspaceNav.addEventListener('click',e=>{const button=e.target.closest('[data-workspace]');if(button)setWorkspaceView(button.dataset.workspace);});
+const quickCollect=document.createElement('button');quickCollect.type='button';quickCollect.textContent='＋ Zum Sammelkorb';quickCollect.onclick=()=>{try{const x=captureSymbol();if(collectionState.cart.some(y=>JSON.stringify(y.values)===JSON.stringify(x.values))&&!confirm('Dieses Symbol ist bereits im Sammelkorb. Trotzdem hinzufügen?'))return;collectionState.cart.push(x);persistCollection();drawCollection();setWorkspaceView('generator');$('statusText').textContent='Symbol im Sammelkorb gespeichert.';}catch(e){$('statusText').textContent='Speichern fehlgeschlagen: '+e.message;}};document.querySelector('.preview .actions').append(quickCollect);
+setWorkspaceView('generator');
