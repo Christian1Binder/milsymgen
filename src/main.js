@@ -247,7 +247,7 @@ function captureSymbol(){
 function restoreSymbol(item){
  const v=item.values;$('preset').value=v.preset||'';$('set').value=v.set;setModifiers();$('search').value='';list(v.entity);
  for(const id of fields) if(id!=='set'&&id!=='entity'&&id!=='preset') $(id).value=v[id]??'';
- $('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';update();setWorkspaceView('generator');window.scrollTo({top:0,behavior:'smooth'});
+ $('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';update();showSelectedEntity();setWorkspaceView('generator');window.scrollTo({top:0,behavior:'smooth'});
 }
 const collectionPanel=document.createElement('section');collectionPanel.className='panel';
 document.querySelector('main').append(collectionPanel);
@@ -298,3 +298,29 @@ function setWorkspaceView(view){document.body.dataset.workspace=view;workspaceNa
 workspaceNav.addEventListener('click',e=>{const button=e.target.closest('[data-workspace]');if(button)setWorkspaceView(button.dataset.workspace);});
 const quickCollect=document.createElement('button');quickCollect.type='button';quickCollect.textContent='＋ Zum Sammelkorb';quickCollect.onclick=()=>{try{const x=captureSymbol();if(collectionState.cart.some(y=>JSON.stringify(y.values)===JSON.stringify(x.values))&&!confirm('Dieses Symbol ist bereits im Sammelkorb. Trotzdem hinzufügen?'))return;collectionState.cart.push(x);persistCollection();drawCollection();setWorkspaceView('generator');$('statusText').textContent='Symbol im Sammelkorb gespeichert.';}catch(e){$('statusText').textContent='Speichern fehlgeschlagen: '+e.message;}};document.querySelector('.preview .actions').append(quickCollect);
 setWorkspaceView('generator');
+
+// Reuse the existing controls and listeners in a symbol-centred layout.
+const symbolEditor=document.createElement('section');
+symbolEditor.className='symbol-editor';
+symbolEditor.setAttribute('aria-label','Symbol und Kennungen bearbeiten');
+symbolEditor.innerHTML='<div class="editor-heading"><div><span class="editor-kicker">TAKTISCHES ZEICHEN</span><h2>Symbol bearbeiten</h2><p>Merkmale direkt am Zeichen einstellen</p></div></div><div class="editor-source"></div><div class="editor-search"></div><p class="hint" id="editorSelection" aria-live="polite"></p><div class="editor-options"></div><div class="editor-map"><div class="editor-echelon"></div><div class="editor-left"></div><div class="editor-centre"></div><div class="editor-right"></div><div class="editor-unit"></div></div><div class="editor-advanced"></div>';
+const previewPanel=document.querySelector('.preview');
+previewPanel.querySelector('h2').textContent='2 · Symbol & 3D-Vorschau';
+previewPanel.querySelector('#symbol').before(symbolEditor);
+const sourcePanel=$('preset').closest('.panel');
+$('entity').removeAttribute('size');
+symbolEditor.querySelector('.editor-source').append($('preset').parentElement,$('set').parentElement);
+symbolEditor.querySelector('.editor-search').append($('search').parentElement,$('entity').parentElement);
+symbolEditor.querySelector('.editor-source').after($('note'));
+symbolEditor.querySelector('.editor-options').append($('identity').parentElement,$('status').parentElement,$('hq').parentElement);
+symbolEditor.querySelector('.editor-echelon').append($('echelon').parentElement);
+symbolEditor.querySelector('.editor-left').append($('left').parentElement);
+symbolEditor.querySelector('.editor-centre').append($('symbol'));
+symbolEditor.querySelector('.editor-right').append($('right').parentElement);
+symbolEditor.querySelector('.editor-unit').append(unitNameLabel);
+symbolEditor.querySelector('.editor-advanced').append(mods,$('name').parentElement,$('code').parentElement);
+sourcePanel.hidden=true;
+function showSelectedEntity(){const selected=$('entity').selectedOptions[0];$('editorSelection').textContent=selected?'Ausgewählt: '+selected.textContent:'Kein passendes Basissymbol gefunden.';$('entity').title=selected?.textContent||'Kein passendes Basissymbol gefunden';}
+for(const id of ['preset','set','search','entity'])$(id).addEventListener(id==='search'?'input':'change',showSelectedEntity);
+showSelectedEntity();
+const viewerHeading=document.createElement('h3');viewerHeading.className='viewer-heading';viewerHeading.textContent='3D-Vorschau';$('viewer').before(viewerHeading);
