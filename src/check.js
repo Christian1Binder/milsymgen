@@ -24,7 +24,23 @@ function settingsFor(code, extra = {}) {
   left:'', right:'', magnets:mags, ...extra
  };
 }
+const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
 const m=magnetLayout(mags);if(m.length!==1||m[0].x!==0||m[0].y!==0||Math.abs(m[0].z-2.2)>1e-8)throw Error('Magnetmaße falsch');
+{
+ const code='10031002211211000000',symbol=renderer(code),settings=settingsFor(code,{left:'10',bottom:'MCP'});
+ const artwork=symbolSvg(symbol,''),svg=withDesignations(artwork,symbol.metadata.baseGeometry.bbox.y2,settings);
+ const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
+ const labels=Array.from(doc.getElementsByTagName('text'));
+ if(!labels.some(x=>x.getAttribute('data-designation')==='bottom'&&x.textContent==='MCP'))throw Error('Untere Kennung im SVG fehlt');
+ const part=buildModel(artwork,settings);assertClosedSTL(exportSTL(part));part.geometry.computeBoundingBox();
+ if(part.geometry.boundingBox.min.y>=-20)throw Error('Gefechtsstandmast oder untere Kennung fehlt');
+ const plain=buildModel(artwork,{...settings,bottom:''});
+ let newRelief=0;for(let x=-15;x<=15;x+=.5)for(let y=-26;y<=-15;y+=.5)if(surfaceAt(part,x,y)>4.5&&!(surfaceAt(plain,x,y)>4.5))newRelief++;
+ if(!newRelief)throw Error('Relief der unteren Kennung im STL fehlt');
+ plain.geometry.dispose();plain.material.dispose();
+ part.geometry.dispose();part.material.dispose();
+ console.log('Gefechtsstand mit unterer Kennung in SVG und STL geprüft.');
+}
 if(plateHeight(m)!==3.8||plateHeight(magnetLayout({...mags,height:3}))!==4.8)throw Error('Plattenhöhe wird nicht korrekt angepasst');
 for(const side of [-1,1])for(const label of ['2','12','345','D/F']){const t=textInfo(label,side);if(t.textMin-t.carrierMin<1.99||t.carrierMax-t.textMax<1.99)throw Error('Beschriftungsträger zu schmal: '+label);}
 let rejected=false;try{magnetLayout({...mags,count:6,length:25});}catch{rejected=true;}if(!rejected)throw Error('Überlappende Magnete wurden akzeptiert');
@@ -128,7 +144,6 @@ if(namedStl.byteLength<=unnamedStl.byteLength)throw Error('Das Namensrelief fehl
 assertClosedSTL(namedStl);
 
 const hqWithCarriers=buildModel(namedHeadquarters,{...headquartersSettings,left:'10',right:'12'});
-const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
 function surfaceAt(part,x,y) {
  ray.ray.origin.set(x,y,10);
  return ray.intersectObject(part)[0]?.point.z;

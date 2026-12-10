@@ -93,6 +93,20 @@ export function buildModel(svg, settings) {
    }
    raised = own(raised.add(own(new section(item.polys, 'Positive'))));
   }
+  const bottomText = designationText(settings.bottom);
+  if (bottomText) {
+   const { bounds, polygons: letters } = lettering(font, bottomText, 5.7, true);
+   if (!bounds || !letters.length) throw Error('Die untere Kennung kann nicht dargestellt werden.');
+   const cx = (frameBounds.min[0] + frameBounds.max[0]) / 2;
+   const cy = frameBounds.min[1] - 4.5;
+   const dx = cx - (bounds.min.x + bounds.max.x) / 2;
+   const dy = cy - (bounds.min.y + bounds.max.y) / 2;
+   const width = Math.max(12, bounds.max.x - bounds.min.x + 4);
+   const carrier = roundedRectangle(section, own, [width, 11], [cx, cy]);
+   backing = own(backing.add(carrier));
+   const letterShapes = letters.map(triangle => triangle.map(([x,y]) => [x+dx,y+dy]));
+   raised = own(raised.add(own(new section(letterShapes, 'Positive'))));
+  }
   // Keep the entire relief supported even with small holes in the source art.
   backing = own(backing.add(own(raised.offset(.65, 'Round', 2, 24))));
   for (const tolerance of [0, .018, .045, .09]) {

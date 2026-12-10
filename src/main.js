@@ -43,6 +43,7 @@ $('hq').parentElement.firstChild.textContent='Stab / Hauptquartier';
 const unitNameLabel=document.createElement('label');
 unitNameLabel.innerHTML='<span>CS-Name der Einheit</span><input id="unitName" maxlength="16" placeholder="z. B. ALPHA" aria-describedby="unitNameHint"><span id="unitNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
 mods.after(unitNameLabel);
+const bottomLabel=document.createElement('label');bottomLabel.innerHTML='<span>Kennung unten</span><input id="bottom" maxlength="8" placeholder="z. B. MCP"><span class="hint">Beschriftung unter dem Symbol</span>';unitNameLabel.after(bottomLabel);
 let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
 function nameOf(row){
  const name=[row.Entity,row['Entity Type'],row['Entity Subtype']].filter(Boolean).join(' › ');
@@ -131,7 +132,7 @@ function update(){
   $('statusText').textContent=error.message;
  }
 }
-function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value,left:$('left').value,right:$('right').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
+function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value,left:$('left').value,right:$('right').value,bottom:$('bottom').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
 let originalsPromise;
 async function originalBytes(entry){
  if(!originalsPromise){
@@ -145,7 +146,7 @@ async function originalBytes(entry){
  if(!key)throw Error('Die Originalvorlage fehlt: '+entry.datei);
  return files[key];
 }
-function selectedOriginal(){if($('preset').value===''||$('unitName').value.trim())return null;const p=templates[Number($('preset').value)];if(!p)return null;return $('set').value==='10'&&$('entity').value===p.entity_code&&$('echelon').value===(levels[p.ebene]||'00')&&$('identity').value==='3'&&$('status').value==='0'&&$('hq').value==='0'&&$('mod1').value==='00'&&$('mod2').value==='00'&&$('left').value===(p.kennzeichen_links||'')&&$('right').value===(p.uebergeordnet_rechts||'')?p:null;}
+function selectedOriginal(){if($('preset').value===''||$('unitName').value.trim()||$('bottom').value.trim())return null;const p=templates[Number($('preset').value)];if(!p)return null;return $('set').value==='10'&&$('entity').value===p.entity_code&&$('echelon').value===(levels[p.ebene]||'00')&&$('identity').value==='3'&&$('status').value==='0'&&$('hq').value==='0'&&$('mod1').value==='00'&&$('mod2').value==='00'&&$('left').value===(p.kennzeichen_links||'')&&$('right').value===(p.uebergeordnet_rechts||'')?p:null;}
 function save(data,name,type){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function safeName(){return $('name').value.trim().replace(/[^a-z0-9äöüß_-]+/gi,'_').slice(0,80)||'Symbol';}
 function draw3d(part){
@@ -205,7 +206,8 @@ function draw3d(part){
 $('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('preset').value===''||!p){$('note').textContent='';update();return;}$('set').value='10';$('identity').value='3';$('status').value='0';$('hq').value='0';setModifiers();$('search').value='';$('name').value=p.bezeichnung;$('unitName').value='';$('left').value=p.kennzeichen_links||'';$('right').value=p.uebergeordnet_rechts||'';$('echelon').value=levels[p.ebene]||'00';$('note').textContent=p.datei.includes('vorlaeufig')?'Originalvorlage; die 4. Kompanie ist eine vorläufige Annahme.':'Original aus dem ZIP. Änderungen an Symbol, CS-Name oder Kennungen erzeugen eine neue Variante.';list(p.entity_code);};
 $('search').oninput=() => list();$('set').onchange=()=>{$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
 $('svg').onclick=()=>{if(currentSymbol)save(currentSymbol.svg,safeName()+'.svg','image/svg+xml');};
-$('unitName').oninput=update;
+$('unitName').oninput=update;$('bottom').oninput=update;
+$('preset').addEventListener('change',()=>{if($('preset').value){$('bottom').value='';update();}});
 $('build').onclick=async()=>{
  if(!currentSymbol||$('build').disabled)return;
  const ticket=revision, cfg=settings(), {artwork}=currentSymbol, preset=selectedOriginal();
@@ -242,7 +244,7 @@ let collectionState;
 try { collectionState=JSON.parse(localStorage.getItem(collectionKey)) || {cart:[],libraries:[]}; }
 catch { collectionState={cart:[],libraries:[]}; }
 if(!Array.isArray(collectionState.cart)||!Array.isArray(collectionState.libraries)) collectionState={cart:[],libraries:[]};
-const fields=['preset','set','entity','identity','status','echelon','hq','mod1','mod2','name','left','right','unitName','shape','count','length','width','height','tolerance'];
+const fields=['preset','set','entity','identity','status','echelon','hq','mod1','mod2','name','left','right','bottom','unitName','shape','count','length','width','height','tolerance'];
 const persistCollection=()=>localStorage.setItem(collectionKey,JSON.stringify(collectionState));
 function captureSymbol(){
  if(!currentSymbol) throw Error('Bitte zuerst ein gültiges Symbol auswählen.');
@@ -322,6 +324,7 @@ symbolEditor.querySelector('.editor-left').append($('left').parentElement);
 symbolEditor.querySelector('.editor-centre').append($('symbol'));
 symbolEditor.querySelector('.editor-right').append($('right').parentElement);
 symbolEditor.querySelector('.editor-unit').append(unitNameLabel);
+symbolEditor.querySelector('.editor-unit').append(bottomLabel);
 symbolEditor.querySelector('.editor-advanced').append(mods,$('name').parentElement,$('code').parentElement);
 sourcePanel.hidden=true;
 function showSelectedEntity(){const selected=$('entity').selectedOptions[0];$('editorSelection').textContent=selected?'Ausgewählt: '+selected.textContent:'Kein passendes Basissymbol gefunden.';$('entity').title=selected?.textContent||'Kein passendes Basissymbol gefunden';}

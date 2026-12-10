@@ -4,10 +4,11 @@ export function designationText(value) {
  return Array.from((value || '').trim()).slice(0, 8).join('');
 }
 
-export function withDesignations(svg, frameBottom, { left, right }) {
+export function withDesignations(svg, frameBottom, { left, right, bottom }) {
  const leftText = designationText(left);
  const rightText = designationText(right);
- if (!leftText && !rightText) return svg;
+ const bottomText = designationText(bottom);
+ if (!leftText && !rightText && !bottomText) return svg;
 
  const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
  const root = document.documentElement;
@@ -35,8 +36,17 @@ export function withDesignations(svg, frameBottom, { left, right }) {
 
  const leftSpace = append(leftText, 'left', x - gap, 'end');
  const rightSpace = append(rightText, 'right', x + width + gap, 'start');
+ let bottomEdge = y + height;
+ if (bottomText) {
+  const label = document.createElementNS(root.namespaceURI, 'text');
+  const bottomBaseline = frameBottom + size;
+  for (const [name,value] of Object.entries({'data-designation':'bottom',x:100,y:bottomBaseline,'text-anchor':'middle','font-family':'Arial, sans-serif','font-size':size,'font-weight':'bold',fill:'black'})) label.setAttribute(name,String(value));
+  label.textContent=bottomText;root.appendChild(label);
+  bottomEdge=Math.max(bottomEdge,bottomBaseline+size*.35);
+ }
  const fullWidth = width + leftSpace + rightSpace;
- root.setAttribute('viewBox', [x - leftSpace, y, fullWidth, height].join(' '));
+ root.setAttribute('viewBox', [x - leftSpace, y, fullWidth, bottomEdge-y].join(' '));
  root.setAttribute('width', String(fullWidth));
+ root.setAttribute('height', String(bottomEdge-y));
  return new XMLSerializer().serializeToString(root);
 }
