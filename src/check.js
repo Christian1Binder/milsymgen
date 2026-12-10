@@ -12,6 +12,12 @@ globalThis.DOMParser=DOMParser;
 globalThis.XMLSerializer=XMLSerializer;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
 const mags={shape:'round',count:1,length:10,width:10,height:2,tolerance:.3};
+for (const [code,label,dots] of [['12','Trupp',1],['13','Gruppe',2],['14','Zug',3]]) {
+ if (!unitEchelons.some(([value,name])=>value===code&&name===label)) throw Error('Falsche Zuordnung der Größenordnung: '+label);
+ const symbol=renderer('10031000'+code+'1211000000'), svg=symbol?.asSVG()||'';
+ if ((svg.match(/<circle\b/g)||[]).length!==dots) throw Error('Falsches Größenzeichen für '+label);
+}
+console.log('Bundeswehr-Zuordnung für Trupp, Gruppe und Zug geprüft.');
 function settingsFor(code, extra = {}) {
  return {
   set:code.slice(4,6), headquarters:code[7]==='2', echelon:code.slice(8,10),
