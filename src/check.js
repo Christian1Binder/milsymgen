@@ -157,7 +157,7 @@ for(const set of ['10','11'])for(const identity of ['1','3','4','6'])for(const s
 }
 console.log('34 STL-Netze mit CS-Name geprüft, einschließlich Kennungsträgern und Varianten ohne Mast.');
 
-for(const [echelon,expected] of [['22',3],['23',4]])for(const headquarters of [false,true]) {
+for(const [echelon,expected] of [['22',3],['23',4],['24',5],['25',6]])for(const headquarters of [false,true]) {
  const code='1003100'+(headquarters?'2':'0')+echelon+'1211000000';
  const svg=symbolSvg(renderer(code),headquarters?'TAC':'');
  if((svg.match(/l25,-25/g)||[]).length!==expected)throw Error('Falsches Größenzeichen im SVG: '+echelon);
@@ -175,7 +175,7 @@ for(const [echelon,expected] of [['22',3],['23',4]])for(const headquarters of [f
  part.geometry.dispose();
  part.material.dispose();
 }
-console.log('XXX und XXXX in SVG und STL für Einheiten und Hauptquartiere geprüft.');
+console.log('Drei bis sechs X in SVG und STL für Einheiten und Hauptquartiere geprüft.');
 
 const extended=process.argv.includes('--catalog');
 function checkUnitLayout(code, left, right) {

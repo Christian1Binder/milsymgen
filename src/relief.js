@@ -172,7 +172,7 @@ export function symbolSections(svg, font, section, own, { set, headquarters, ech
  const minY = Math.min(...footprintPoints.map(p => p[1])), maxY = Math.max(...footprintPoints.map(p => p[1]));
  const width = maxX - minX, height = maxY - minY;
  const unitLayout = Boolean(coloredFrame && (headquarters || set === '10' || set === '11'));
- const wideEchelon = echelon === '22' || echelon === '23';
+ const wideEchelon = ['22', '23', '24', '25'].includes(echelon);
  const hasEchelonTab = unitLayout && echelon !== '00';
  const standardPlate = unitLayout && near(width, 150) && near(height, 100);
  const scale = Math.min(50 / width, 30 / height, 0.7);

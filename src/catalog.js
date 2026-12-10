@@ -2,8 +2,10 @@ import ms from 'milsymbol';
 import { app6d } from 'stanag-app6';
 
 export const unitEchelons = [
- ['00', 'Keine'], ['14', 'Zug'], ['15', 'Kompanie'], ['16', 'Bataillon'],
- ['17', 'Regiment'], ['18', 'Brigade'], ['21', 'Division'], ['22', 'Heer (XXX)'], ['23', 'Armee (XXXX)']
+ ['00', 'Keine'], ['11', 'Trupp / Team'], ['12', 'Gruppe'], ['13', 'Halbzug / Sektion'],
+ ['14', 'Zug'], ['15', 'Kompanie / Batterie'], ['16', 'Bataillon'], ['17', 'Regiment'],
+ ['18', 'Brigade'], ['21', 'Division'], ['22', 'Korps'], ['23', 'Armee'],
+ ['24', 'Heeresgruppe'], ['25', 'Region'], ['26', 'Kommando']
 ];
 
 export function entriesFor(set) {
