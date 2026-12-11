@@ -166,7 +166,7 @@ export function roundedRectangle(section, own, [width, height], center = [0, 0])
 export function symbolSections(svg, font, section, own, { set, headquarters, echelon = '00' } = {}) {
  const layers = paintedLayers(svg, font);
  if (!layers.length) throw Error('Für dieses Zeichen fehlt eine druckbare Kontur.');
- const coloredFrame = layers[0].frame ? layers[0] : null;
+ const coloredFrame = (set === '27' && echelon === '71') ? layers.find(layer => layer.frame) : (layers[0].frame ? layers[0] : null);
  const footprintPoints = (coloredFrame?.polygons ?? layers.flatMap(layer => layer.polygons)).flat();
  const minX = Math.min(...footprintPoints.map(p => p[0])), maxX = Math.max(...footprintPoints.map(p => p[0]));
  const minY = Math.min(...footprintPoints.map(p => p[1])), maxY = Math.max(...footprintPoints.map(p => p[1]));

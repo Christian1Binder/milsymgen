@@ -25,6 +25,16 @@ function settingsFor(code, extra = {}) {
  };
 }
 const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
+{
+ const normalCode='10032700001101040000',leaderCode='10032700711101040000';
+ const normal=renderer(normalCode),leader=renderer(leaderCode);
+ if(!normal||!leader||!leader.asSVG().includes('m 45,60 55,-25 55,25')||normal.asSVG().includes('m 45,60 55,-25 55,25'))throw Error('Führungskennzeichen im SVG fehlt oder ist unerwartet vorhanden');
+ const normalPart=buildModel(normal.asSVG(),settingsFor(normalCode)),leaderPart=buildModel(leader.asSVG(),settingsFor(leaderCode));
+ assertClosedSTL(exportSTL(leaderPart));normalPart.geometry.computeBoundingBox();leaderPart.geometry.computeBoundingBox();
+ if(leaderPart.geometry.boundingBox.max.y<=normalPart.geometry.boundingBox.max.y+.5)throw Error('Führungskennzeichen im STL fehlt');
+ for(const p of [normalPart,leaderPart]){p.geometry.dispose();p.material.dispose();}
+ console.log('Führungskennzeichen bei Einzelpersonen in SVG und STL geprüft.');
+}
 const m=magnetLayout(mags);if(m.length!==1||m[0].x!==0||m[0].y!==0||Math.abs(m[0].z-2.2)>1e-8)throw Error('Magnetmaße falsch');
 {
  const code='10031002211211000000',symbol=renderer(code),settings=settingsFor(code,{left:'10',bottom:'MCP'});

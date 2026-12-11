@@ -43,6 +43,7 @@ $('hq').parentElement.firstChild.textContent='Stab / Hauptquartier';
 const unitNameLabel=document.createElement('label');
 unitNameLabel.innerHTML='<span>CS-Name der Einheit</span><input id="unitName" maxlength="16" placeholder="z. B. ALPHA" aria-describedby="unitNameHint"><span id="unitNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
 mods.after(unitNameLabel);
+const leadershipHint=document.createElement('span');leadershipHint.className='hint';leadershipHint.hidden=true;$('echelon').parentElement.append(leadershipHint);
 const bottomLabel=document.createElement('label');bottomLabel.innerHTML='<span>Kennung unten</span><input id="bottom" maxlength="8" placeholder="z. B. MCP"><span class="hint">Beschriftung unter dem Symbol</span>';unitNameLabel.after(bottomLabel);
 let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
 function nameOf(row){
@@ -64,18 +65,22 @@ function list(preferred = $('entity').value) {
 }
 function setModifiers(){
  const set=$('set').value;
+ const individual=set==='27',hasUnitFields=['10','11'].includes(set);
+ const previousEchelon=$('echelon').value;
+ $('echelon').innerHTML=options(individual?[['00','Keine'],['71','Führer / Führungskraft']]:unitEchelons);
+ $('echelon').value=Array.from($('echelon').options).some(o=>o.value===previousEchelon)?previousEchelon:'00';
+ $('echelon').parentElement.firstChild.textContent=individual?'Führungsfunktion':'Größenordnung';
  for(const [id,number] of [['mod1',1],['mod2',2]]) {
   const items=modifierOptions(set,number);
   $(id).innerHTML=options(items);
   $(id).parentElement.hidden=items.length===1;
  }
  mods.hidden=$('mod1').parentElement.hidden&&$('mod2').parentElement.hidden;
- const unitFieldsHidden=!['10','11'].includes(set);
- unitNameLabel.hidden=unitFieldsHidden;
- for(const id of ['hq','echelon']) {
-  $(id).parentElement.hidden=unitFieldsHidden;
-  if(unitFieldsHidden) $(id).selectedIndex=0;
- }
+ unitNameLabel.hidden=!hasUnitFields;
+ $('hq').parentElement.hidden=!hasUnitFields;
+ if(!hasUnitFields)$('hq').selectedIndex=0;
+ $('echelon').parentElement.hidden=!(hasUnitFields||individual);
+ if(!(hasUnitFields||individual))$('echelon').selectedIndex=0;
 }
 function code(overrides={}){
  return '100'+['identity','set','status','hq','echelon','entity','mod1','mod2']
@@ -92,6 +97,9 @@ function syncModifiers(){
 }
 function update(){
  revision++;
+ const leaderOption=Array.from($('echelon').options).find(o=>o.value==='71');
+ if(leaderOption){leaderOption.disabled=$('identity').value!=='3';if(leaderOption.disabled&&$('echelon').value==='71')$('echelon').value='00';}
+ leadershipHint.hidden=$('set').value!=='27';if(!leadershipHint.hidden)leadershipHint.textContent=$('identity').value==='3'?'Führungskennzeichen nach APP-6 für einzelne Personen.':'Führungskennzeichen derzeit nur für eigene Kräfte verfügbar.';
  if(model) {model.geometry.dispose();model.material.dispose();model=null;}
  if(display){
   scene.remove(display);
