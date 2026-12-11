@@ -8,6 +8,7 @@ import { unzipSync } from 'fflate';
 import { entriesFor, modifierOptions, renderer, unitEchelons } from './catalog.js';
 import { symbolSvg } from './headquarters.js';
 import { withDesignations } from './designations.js';
+import { withStaffel4 } from './staffel.js';
 globalThis.DOMParser=DOMParser;
 globalThis.XMLSerializer=XMLSerializer;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
@@ -19,6 +20,19 @@ for (const [code,label,dots] of [['12','Trupp',1],['13','Gruppe',2],['14','Zug',
 }
 console.log('Bundeswehr-Zuordnung für Trupp, Gruppe und Zug geprüft.');
 const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
+for(const role of ['71','72']){
+ const code='10032700'+role+'1101040000',symbol=renderer(code),plain=symbolSvg(symbol,''),art=withStaffel4(plain,true);
+ const doc=new DOMParser().parseFromString(art,'image/svg+xml');
+ if(Array.from(doc.getElementsByTagName('circle')).filter(n=>n.getAttribute('data-national-extension')==='staffel-four-dots').length!==4)throw Error('Staffel benötigt vier Punkte');
+ if(withStaffel4(plain,false)!==plain)throw Error('Unveränderte Symbole wurden verändert');
+ const settings=settingsFor(code),p=buildModel(art,settings),base=buildModel(plain,settings);assertClosedSTL(exportSTL(p));
+ let points=0;for(const x of [-30,-10,10,30])if(surfaceAt(p,x*30/110,32*30/110)>4.5&&!(surfaceAt(base,x*30/110,32*30/110)>4.5))points++;
+ if(points<3)throw Error('Die vier Staffel-Punkte fehlen im STL: '+role+' / '+points);
+ const saved=JSON.parse(JSON.stringify({values:{leaderLevel:'staffel4'},settings:{...settings,staffel4:true},artwork:art}));
+ if(saved.values.leaderLevel!=='staffel4'||!saved.settings.staffel4||!saved.artwork.includes('staffel-four-dots'))throw Error('Staffel-Auswahl nicht wiederherstellbar');
+ for(const mesh of [p,base]){mesh.geometry.dispose();mesh.material.dispose();}
+}
+console.log('Staffelführer und Stellvertretung mit vier Punkten in SVG, STL und Metadaten geprüft.');
 {
  for(const [role,level,count] of [['71','49',2],['71','50',3],['72','49',2],['72','50',3],['72','51',0]]) {
   const code='10032700'+role+'110104'+level+'00',symbol=renderer(code),settings=settingsFor(code,{right:'10',bottom:'MCP'});

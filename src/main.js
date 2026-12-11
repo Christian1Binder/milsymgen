@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { entriesFor, modifierOptions, renderer as symbolRenderer, unitEchelons } from './catalog.js';
 import { symbolSvg } from './headquarters.js';
 import { withDesignations } from './designations.js';
+import { withStaffel4 } from './staffel.js';
 import { buildModel, originalModel, exportSTL, magnetLayout, plateHeight, initGeometry } from './geometry.js';
 import manifoldFactory from 'manifold-3d';
 import manifoldWasm from 'manifold-3d/manifold.wasm?url';
@@ -44,7 +45,7 @@ const unitNameLabel=document.createElement('label');
 unitNameLabel.innerHTML='<span>CS-Name der Einheit</span><input id="unitName" maxlength="16" placeholder="z. B. ALPHA" aria-describedby="unitNameHint"><span id="unitNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
 mods.after(unitNameLabel);
 const leadershipHint=document.createElement('span');leadershipHint.className='hint';leadershipHint.hidden=true;$('echelon').parentElement.append(leadershipHint);
-const leaderLevelLabel=document.createElement('label');leaderLevelLabel.hidden=true;leaderLevelLabel.innerHTML='<span>Ebene der Funktion</span><select id="leaderLevel"><option value="00">Keine Angabe</option><option value="48">Trupp</option><option value="49">Gruppe</option><option value="50">Zug</option><option value="51">Kompanie / Batterie</option><option value="52">Bataillon</option><option value="53">Regiment</option><option value="54">Brigade</option><option value="55">Division</option><option value="other" disabled>Anderes Merkmal 1 ausgewählt</option></select><span class="hint">Die Ebene belegt Merkmal 1 und ersetzt dessen bisherige Auswahl.</span>';$('echelon').parentElement.after(leaderLevelLabel);
+const leaderLevelLabel=document.createElement('label');leaderLevelLabel.hidden=true;leaderLevelLabel.innerHTML='<span>Ebene der Funktion</span><select id="leaderLevel"><option value="00">Keine Angabe</option><option value="48">Trupp</option><option value="49">Gruppe</option><option value="50">Zug</option><option value="staffel4">Staffel (Teileinheit · vier Punkte)</option><option value="51">Kompanie / Batterie / Staffel (Einheit)</option><option value="52">Bataillon</option><option value="53">Regiment</option><option value="54">Brigade</option><option value="55">Division</option><option value="other" disabled>Anderes Merkmal 1 ausgewählt</option></select><span class="hint">Die Ebene belegt Merkmal 1. Vier Punkte sind eine deutsche Ergänzung und nicht im SIDC kodiert.</span>';$('echelon').parentElement.after(leaderLevelLabel);
 const bottomLabel=document.createElement('label');bottomLabel.innerHTML='<span>Kennung unten</span><input id="bottom" maxlength="8" placeholder="z. B. MCP"><span class="hint">Beschriftung unter dem Symbol</span>';unitNameLabel.after(bottomLabel);
 let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
 function nameOf(row){
@@ -120,7 +121,7 @@ function update(){
   : 'Kontur und Träger passen sich dem Symbol an.<br>Grundkörper <b>ab 3,8 mm</b><br>Relief <b>0,8 mm</b>';
  syncModifiers();
  leaderLevelLabel.hidden=$('set').value!=='27'||!['71','72'].includes($('echelon').value);
- if(!leaderLevelLabel.hidden){const values=['00','48','49','50','51','52','53','54','55'];$('leaderLevel').value=values.includes($('mod1').value)?$('mod1').value:'other';}
+ if(!leaderLevelLabel.hidden){const values=['00','48','49','50','51','52','53','54','55'];if(!($('leaderLevel').value==='staffel4'&&$('mod1').value==='00'))$('leaderLevel').value=values.includes($('mod1').value)?$('mod1').value:'other';}
  const sidc=code(),symbol=symbolRenderer(sidc);
  currentSymbol=null;
  $('symbol').replaceChildren();
@@ -131,7 +132,7 @@ function update(){
  }
  try {
   const config=settings();
-  const artwork=symbolSvg(symbol,unitNameLabel.hidden?'':$('unitName').value);
+  const artwork=withStaffel4(symbolSvg(symbol,unitNameLabel.hidden?'':$('unitName').value),config.staffel4);
   const svg=withDesignations(artwork,symbol.metadata.baseGeometry.bbox.y2,config);
   currentSymbol={artwork,svg};
   $('symbol').innerHTML=svg;
@@ -144,7 +145,7 @@ function update(){
   $('statusText').textContent=error.message;
  }
 }
-function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value,left:$('left').value,right:$('right').value,bottom:$('bottom').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
+function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value,staffel4:$('set').value==='27'&&['71','72'].includes($('echelon').value)&&$('leaderLevel').value==='staffel4',left:$('left').value,right:$('right').value,bottom:$('bottom').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
 let originalsPromise;
 async function originalBytes(entry){
  if(!originalsPromise){
@@ -216,10 +217,10 @@ function draw3d(part){
  controls.update();
 }
 $('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('preset').value===''||!p){$('note').textContent='';update();return;}$('set').value='10';$('identity').value='3';$('status').value='0';$('hq').value='0';setModifiers();$('search').value='';$('name').value=p.bezeichnung;$('unitName').value='';$('left').value=p.kennzeichen_links||'';$('right').value=p.uebergeordnet_rechts||'';$('echelon').value=levels[p.ebene]||'00';$('note').textContent=p.datei.includes('vorlaeufig')?'Originalvorlage; die 4. Kompanie ist eine vorläufige Annahme.':'Original aus dem ZIP. Änderungen an Symbol, CS-Name oder Kennungen erzeugen eine neue Variante.';list(p.entity_code);};
-$('search').oninput=() => list();$('set').onchange=()=>{$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
+$('search').oninput=() => list();$('set').onchange=()=>{$('leaderLevel').value='00';$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='mod1')$('leaderLevel').value='00';if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
 $('svg').onclick=()=>{if(currentSymbol)save(currentSymbol.svg,safeName()+'.svg','image/svg+xml');};
 $('unitName').oninput=update;$('bottom').oninput=update;
-$('leaderLevel').onchange=()=>{if($('leaderLevel').value!=='other'){$('mod1').value=$('leaderLevel').value;update();}};
+$('leaderLevel').onchange=()=>{if($('leaderLevel').value!=='other'){$('mod1').value=$('leaderLevel').value==='staffel4'?'00':$('leaderLevel').value;update();}};
 $('preset').addEventListener('change',()=>{if($('preset').value){$('bottom').value='';update();}});
 $('build').onclick=async()=>{
  if(!currentSymbol||$('build').disabled)return;
@@ -257,7 +258,7 @@ let collectionState;
 try { collectionState=JSON.parse(localStorage.getItem(collectionKey)) || {cart:[],libraries:[]}; }
 catch { collectionState={cart:[],libraries:[]}; }
 if(!Array.isArray(collectionState.cart)||!Array.isArray(collectionState.libraries)) collectionState={cart:[],libraries:[]};
-const fields=['preset','set','entity','identity','status','echelon','hq','mod1','mod2','name','left','right','bottom','unitName','shape','count','length','width','height','tolerance'];
+const fields=['preset','set','entity','identity','status','hq','echelon','mod1','mod2','leaderLevel','name','left','right','bottom','unitName','shape','count','length','width','height','tolerance'];
 const persistCollection=()=>localStorage.setItem(collectionKey,JSON.stringify(collectionState));
 function captureSymbol(){
  if(!currentSymbol) throw Error('Bitte zuerst ein gültiges Symbol auswählen.');
