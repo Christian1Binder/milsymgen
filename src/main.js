@@ -44,6 +44,7 @@ const unitNameLabel=document.createElement('label');
 unitNameLabel.innerHTML='<span>CS-Name der Einheit</span><input id="unitName" maxlength="16" placeholder="z. B. ALPHA" aria-describedby="unitNameHint"><span id="unitNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
 mods.after(unitNameLabel);
 const leadershipHint=document.createElement('span');leadershipHint.className='hint';leadershipHint.hidden=true;$('echelon').parentElement.append(leadershipHint);
+const leaderLevelLabel=document.createElement('label');leaderLevelLabel.hidden=true;leaderLevelLabel.innerHTML='<span>Ebene der Funktion</span><select id="leaderLevel"><option value="00">Keine Angabe</option><option value="48">Trupp</option><option value="49">Gruppe</option><option value="50">Zug</option><option value="51">Kompanie / Batterie</option><option value="52">Bataillon</option><option value="53">Regiment</option><option value="54">Brigade</option><option value="55">Division</option><option value="other" disabled>Anderes Merkmal 1 ausgewählt</option></select><span class="hint">Die Ebene belegt Merkmal 1 und ersetzt dessen bisherige Auswahl.</span>';$('echelon').parentElement.after(leaderLevelLabel);
 const bottomLabel=document.createElement('label');bottomLabel.innerHTML='<span>Kennung unten</span><input id="bottom" maxlength="8" placeholder="z. B. MCP"><span class="hint">Beschriftung unter dem Symbol</span>';unitNameLabel.after(bottomLabel);
 let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
 function nameOf(row){
@@ -67,7 +68,7 @@ function setModifiers(){
  const set=$('set').value;
  const individual=set==='27',hasUnitFields=['10','11'].includes(set);
  const previousEchelon=$('echelon').value;
- $('echelon').innerHTML=options(individual?[['00','Keine'],['71','Führer / Führungskraft']]:unitEchelons);
+ $('echelon').innerHTML=options(individual?[['00','Keine'],['71','Führer / Führungskraft'],['72','Stellvertreter (Zusatz Stv.)']]:unitEchelons);
  $('echelon').value=Array.from($('echelon').options).some(o=>o.value===previousEchelon)?previousEchelon:'00';
  $('echelon').parentElement.firstChild.textContent=individual?'Führungsfunktion':'Größenordnung';
  for(const [id,number] of [['mod1',1],['mod2',2]]) {
@@ -97,9 +98,10 @@ function syncModifiers(){
 }
 function update(){
  revision++;
- const leaderOption=Array.from($('echelon').options).find(o=>o.value==='71');
- if(leaderOption){leaderOption.disabled=$('identity').value!=='3';if(leaderOption.disabled&&$('echelon').value==='71')$('echelon').value='00';}
- leadershipHint.hidden=$('set').value!=='27';if(!leadershipHint.hidden)leadershipHint.textContent=$('identity').value==='3'?'Führungskennzeichen nach APP-6 für einzelne Personen.':'Führungskennzeichen derzeit nur für eigene Kräfte verfügbar.';
+ const leaderOptions=Array.from($('echelon').options).filter(o=>['71','72'].includes(o.value));
+ for(const option of leaderOptions)option.disabled=$('identity').value!=='3';
+ if(leaderOptions.length&&$('identity').value!=='3'&&['71','72'].includes($('echelon').value))$('echelon').value='00';
+ leadershipHint.hidden=$('set').value!=='27';if(!leadershipHint.hidden)leadershipHint.textContent=$('identity').value==='3'?'Stellvertretung wird zusätzlich mit „Stv.“ gekennzeichnet.':'Führungskennzeichen derzeit nur für eigene Kräfte verfügbar.';
  if(model) {model.geometry.dispose();model.material.dispose();model=null;}
  if(display){
   scene.remove(display);
@@ -117,6 +119,8 @@ function update(){
   ? 'Originalvorlage aus dem ZIP<br>Grundsymbol <b>50 × 30 mm</b><br>Magnetkammer individuell anpassbar'
   : 'Kontur und Träger passen sich dem Symbol an.<br>Grundkörper <b>ab 3,8 mm</b><br>Relief <b>0,8 mm</b>';
  syncModifiers();
+ leaderLevelLabel.hidden=$('set').value!=='27'||!['71','72'].includes($('echelon').value);
+ if(!leaderLevelLabel.hidden){const values=['00','48','49','50','51','52','53','54','55'];$('leaderLevel').value=values.includes($('mod1').value)?$('mod1').value:'other';}
  const sidc=code(),symbol=symbolRenderer(sidc);
  currentSymbol=null;
  $('symbol').replaceChildren();
@@ -215,6 +219,7 @@ $('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('pre
 $('search').oninput=() => list();$('set').onchange=()=>{$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
 $('svg').onclick=()=>{if(currentSymbol)save(currentSymbol.svg,safeName()+'.svg','image/svg+xml');};
 $('unitName').oninput=update;$('bottom').oninput=update;
+$('leaderLevel').onchange=()=>{if($('leaderLevel').value!=='other'){$('mod1').value=$('leaderLevel').value;update();}};
 $('preset').addEventListener('change',()=>{if($('preset').value){$('bottom').value='';update();}});
 $('build').onclick=async()=>{
  if(!currentSymbol||$('build').disabled)return;
@@ -328,6 +333,7 @@ symbolEditor.querySelector('.editor-search').append($('search').parentElement,$(
 symbolEditor.querySelector('.editor-source').after($('note'));
 symbolEditor.querySelector('.editor-options').append($('identity').parentElement,$('status').parentElement,$('hq').parentElement);
 symbolEditor.querySelector('.editor-echelon').append($('echelon').parentElement);
+symbolEditor.querySelector('.editor-echelon').append(leaderLevelLabel);
 symbolEditor.querySelector('.editor-left').append($('left').parentElement);
 symbolEditor.querySelector('.editor-centre').append($('symbol'));
 symbolEditor.querySelector('.editor-right').append($('right').parentElement);

@@ -93,6 +93,15 @@ export function buildModel(svg, settings) {
    }
    raised = own(raised.add(own(new section(item.polys, 'Positive'))));
   }
+  if (settings.set === '27' && settings.echelon === '72') {
+   const y = frameBounds.max[1] - 4.5;
+   const item = textInfo('Stv.', 1, frameBounds.max[0] + .2, y);
+   if (!item) throw Error('Stellvertreter-Kennung kann nicht dargestellt werden.');
+   const carrier = roundedRectangle(section, own, [item.width, item.height], [(item.carrierMin + item.carrierMax) / 2, y]);
+   const join = own(core.translate([0, y * .75]));
+   backing = own(backing.add(own(section.hull([carrier, join]))));
+   raised = own(raised.add(own(new section(item.polys, 'Positive'))));
+  }
   const bottomText = designationText(settings.bottom);
   if (bottomText) {
    const { bounds, polygons: letters } = lettering(font, bottomText, 5.7, true);

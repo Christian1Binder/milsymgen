@@ -18,13 +18,30 @@ for (const [code,label,dots] of [['12','Trupp',1],['13','Gruppe',2],['14','Zug',
  if ((svg.match(/<circle\b/g)||[]).length!==dots) throw Error('Falsches Größenzeichen für '+label);
 }
 console.log('Bundeswehr-Zuordnung für Trupp, Gruppe und Zug geprüft.');
+const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
+{
+ for(const [role,level,count] of [['71','49',2],['71','50',3],['72','49',2],['72','50',3],['72','51',0]]) {
+  const code='10032700'+role+'110104'+level+'00',symbol=renderer(code),settings=settingsFor(code,{right:'10',bottom:'MCP'});
+  if(!symbol)throw Error('Führungssymbol ungültig: '+code);
+  const art=symbolSvg(symbol,''),svg=withDesignations(art,symbol.metadata.baseGeometry.bbox.y2,settings);
+  if(count&&(art.match(/<circle\b/g)||[]).length!==count)throw Error('Führungsebene falsch: '+code);
+  if((svg.includes('data-designation="deputy"'))!==(role==='72'))throw Error('Stellvertreter nicht eindeutig: '+code);
+  const part=buildModel(art,settings);assertClosedSTL(exportSTL(part));
+  if(role==='72'){
+   const normal=buildModel(art,{...settings,echelon:'71'});let added=0;
+   for(let x=14;x<=40;x+=.5)for(let y=0;y<=17;y+=.5)if(surfaceAt(part,x,y)>4.5&&!(surfaceAt(normal,x,y)>4.5))added++;
+   normal.geometry.dispose();normal.material.dispose();if(!added)throw Error('Stellvertreter-Relief im STL fehlt: '+code);
+  }
+  part.geometry.dispose();part.material.dispose();
+ }
+ console.log('Führer und Stellvertreter mit Führungsebene, Kennungen und geschlossenem STL geprüft.');
+}
 function settingsFor(code, extra = {}) {
  return {
   set:code.slice(4,6), headquarters:code[7]==='2', echelon:code.slice(8,10),
   left:'', right:'', magnets:mags, ...extra
  };
 }
-const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
 {
  const normalCode='10032700001101040000',leaderCode='10032700711101040000';
  const normal=renderer(normalCode),leader=renderer(leaderCode);

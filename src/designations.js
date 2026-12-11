@@ -4,11 +4,12 @@ export function designationText(value) {
  return Array.from((value || '').trim()).slice(0, 8).join('');
 }
 
-export function withDesignations(svg, frameBottom, { left, right, bottom }) {
+export function withDesignations(svg, frameBottom, { left, right, bottom, set, echelon }) {
  const leftText = designationText(left);
  const rightText = designationText(right);
  const bottomText = designationText(bottom);
- if (!leftText && !rightText && !bottomText) return svg;
+ const deputyText = set === '27' && echelon === '72' ? 'Stv.' : '';
+ if (!leftText && !rightText && !bottomText && !deputyText) return svg;
 
  const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
  const root = document.documentElement;
@@ -18,11 +19,11 @@ export function withDesignations(svg, frameBottom, { left, right, bottom }) {
  const baseline = Math.max(y + size, Math.min(frameBottom - 2, y + height - size / 4));
  const { glyphs, resolution } = headquartersFont.data;
 
- function append(text, side, edge, anchor) {
+ function append(text, side, edge, anchor, textBaseline = baseline) {
   if (!text) return 0;
   const label = document.createElementNS(root.namespaceURI, 'text');
   for (const [name, value] of Object.entries({
-   'data-designation': side, x: edge, y: baseline, 'text-anchor': anchor,
+   'data-designation': side, x: edge, y: textBaseline, 'text-anchor': anchor,
    'font-family': 'Arial, sans-serif', 'font-size': size, 'font-weight': 'bold', fill: 'black'
   })) label.setAttribute(name, String(value));
   label.textContent = text;
@@ -35,7 +36,7 @@ export function withDesignations(svg, frameBottom, { left, right, bottom }) {
  }
 
  const leftSpace = append(leftText, 'left', x - gap, 'end');
- const rightSpace = append(rightText, 'right', x + width + gap, 'start');
+ const rightSpace = Math.max(append(rightText, 'right', x + width + gap, 'start'),append(deputyText, 'deputy', x + width + gap, 'start', y + size));
  let bottomEdge = y + height;
  if (bottomText) {
   const label = document.createElementNS(root.namespaceURI, 'text');
