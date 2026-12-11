@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import ms from 'milsymbol';
 import { unzipSync } from 'fflate';
 import { entriesFor, modifierOptions, renderer, unitEchelons } from './catalog.js';
-import { symbolSvg } from './headquarters.js';
+import { symbolSvg, individualTextSvg } from './headquarters.js';
 import { withDesignations } from './designations.js';
-import { withStaffel4 } from './staffel.js';
+import { withStaffel4, withUnitStaffel4 } from './staffel.js';
 globalThis.DOMParser=DOMParser;
 globalThis.XMLSerializer=XMLSerializer;
 await initGeometry(factory,{wasmBinary:readFileSync('node_modules/manifold-3d/manifold.wasm')});
@@ -20,6 +20,38 @@ for (const [code,label,dots] of [['12','Trupp',1],['13','Gruppe',2],['14','Zug',
 }
 console.log('Bundeswehr-Zuordnung für Trupp, Gruppe und Zug geprüft.');
 const ray=new Raycaster(new Vector3(),new Vector3(0,0,-1));
+for(const role of ['71','72'])for(const level of ['00','49','50']){
+ const code='10032700'+role+'000000'+level+'00',symbol=renderer(code),base=symbol.asSVG(),art=individualTextSvg(symbol,'SCHELLER');
+ const doc=new DOMParser().parseFromString(art,'image/svg+xml');
+ if(!Array.from(doc.getElementsByTagName('text')).some(n=>n.getAttribute('data-individual-text')==='true'&&n.textContent==='SCHELLER'))throw Error('Personentext fehlt');
+ const dots=level==='49'?2:level==='50'?3:0;
+ if(Array.from(doc.getElementsByTagName('circle')).length!==dots)throw Error('Führungsebene bei Personentext verloren');
+ const settings=settingsFor(code),p=buildModel(art,settings),plain=buildModel(base,settings);assertClosedSTL(exportSTL(p));
+ let added=0;for(let x=-10;x<=10;x+=.5)for(let y=-7;y<=5;y+=.5)if(surfaceAt(p,x,y)>4.5&&!(surfaceAt(plain,x,y)>4.5))added++;
+ if(!added)throw Error('Personentext fehlt im STL-Relief');
+ for(const mesh of [p,plain]){mesh.geometry.dispose();mesh.material.dispose();}
+}
+{
+ const code='10032700710000000000',symbol=renderer(code),art=withStaffel4(individualTextSvg(symbol,'ABC'),true);
+ if((art.match(/data-national-extension="staffel-four-dots"/g)||[]).length!==4)throw Error('Staffel mit Personentext hat nicht vier Punkte');
+ const p=buildModel(art,settingsFor(code));assertClosedSTL(exportSTL(p));p.geometry.dispose();p.material.dispose();
+}
+console.log('Personentext mit Führungsebene, Stellvertretung und Staffel im SVG und STL geprüft.');
+for(const identity of ['1','3','4','6'])for(const status of ['0','1'])for(const staff of ['0','2']){
+ const code='100'+identity+'10'+status+staff+'00'+'1211000000',symbol=renderer(code);
+ const plain=symbolSvg(symbol,''),art=withUnitStaffel4(plain,true,symbol.metadata.baseGeometry.bbox.y1);
+ const doc=new DOMParser().parseFromString(art,'image/svg+xml');
+ if(Array.from(doc.getElementsByTagName('circle')).filter(n=>n.getAttribute('data-national-extension')==='unit-staffel-four-dots').length!==4)throw Error('Staffel der Einheit benötigt vier Punkte: '+code);
+ if(withUnitStaffel4(plain,false)!==plain)throw Error('Unveränderte Einheiten wurden verändert');
+ const settings=settingsFor(code,{unitStaffel4:true,left:'10',right:'2'}),p=buildModel(art,settings);assertClosedSTL(exportSTL(p));p.geometry.computeBoundingBox();
+ const y=p.geometry.boundingBox.max.y-3;let count=0,previous=false;
+ for(let i=-150;i<=150;i++){const raised=surfaceAt(p,i/10,y)>4.5;if(raised&&!previous)count++;previous=raised;}
+ if(count!==4)throw Error('Staffel der Einheit benötigt vier Punkte im STL: '+code+' / '+count);
+ const saved=JSON.parse(JSON.stringify({values:{echelon:'staffel4-unit'},settings,artwork:art,sidc:code}));
+ if(saved.values.echelon!=='staffel4-unit'||!saved.settings.unitStaffel4||saved.sidc.slice(8,10)!=='00')throw Error('Staffel-Auswahl oder SIDC fehlerhaft');
+ p.geometry.dispose();p.material.dispose();
+}
+console.log('Staffel bei Einheiten mit vier Punkten für vier Zuordnungen, Status und Stab in SVG, STL und Metadaten geprüft.');
 for(const role of ['71','72']){
  const code='10032700'+role+'1101040000',symbol=renderer(code),plain=symbolSvg(symbol,''),art=withStaffel4(plain,true);
  const doc=new DOMParser().parseFromString(art,'image/svg+xml');

@@ -163,7 +163,7 @@ export function roundedRectangle(section, own, [width, height], center = [0, 0])
  return own(own(inset.offset(diameter / 2, 'Round', 2, 32)).translate(center));
 }
 
-export function symbolSections(svg, font, section, own, { set, headquarters, echelon = '00' } = {}) {
+export function symbolSections(svg, font, section, own, { set, headquarters, echelon = '00', unitStaffel4 = false } = {}) {
  const layers = paintedLayers(svg, font);
  if (!layers.length) throw Error('Für dieses Zeichen fehlt eine druckbare Kontur.');
  const coloredFrame = (set === '27' && ['71','72'].includes(echelon)) ? layers.find(layer => layer.frame) : (layers[0].frame ? layers[0] : null);
@@ -173,7 +173,7 @@ export function symbolSections(svg, font, section, own, { set, headquarters, ech
  const width = maxX - minX, height = maxY - minY;
  const unitLayout = Boolean(coloredFrame && (headquarters || set === '10' || set === '11'));
  const wideEchelon = ['22', '23', '24', '25'].includes(echelon);
- const hasEchelonTab = unitLayout && echelon !== '00';
+ const hasEchelonTab = unitLayout && (echelon !== '00' || unitStaffel4);
  const standardPlate = unitLayout && near(width, 150) && near(height, 100);
  const scale = Math.min(50 / width, 30 / height, 0.7);
  // On the standard 50 × 30 unit plate, the original frame has a 2 mm margin.

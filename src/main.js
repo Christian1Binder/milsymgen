@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { entriesFor, modifierOptions, renderer as symbolRenderer, unitEchelons } from './catalog.js';
-import { symbolSvg } from './headquarters.js';
+import { symbolSvg, individualTextSvg } from './headquarters.js';
 import { withDesignations } from './designations.js';
-import { withStaffel4 } from './staffel.js';
+import { withStaffel4, withUnitStaffel4 } from './staffel.js';
 import { buildModel, originalModel, exportSTL, magnetLayout, plateHeight, initGeometry } from './geometry.js';
 import manifoldFactory from 'manifold-3d';
 import manifoldWasm from 'manifold-3d/manifold.wasm?url';
@@ -45,6 +45,7 @@ const unitNameLabel=document.createElement('label');
 unitNameLabel.innerHTML='<span>CS-Name der Einheit</span><input id="unitName" maxlength="16" placeholder="z. B. ALPHA" aria-describedby="unitNameHint"><span id="unitNameHint" class="hint">Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.</span>';
 mods.after(unitNameLabel);
 const leadershipHint=document.createElement('span');leadershipHint.className='hint';leadershipHint.hidden=true;$('echelon').parentElement.append(leadershipHint);
+const unitStaffelHint=document.createElement('span');unitStaffelHint.className='hint';unitStaffelHint.hidden=true;$('echelon').parentElement.append(unitStaffelHint);
 const leaderLevelLabel=document.createElement('label');leaderLevelLabel.hidden=true;leaderLevelLabel.innerHTML='<span>Ebene der Funktion</span><select id="leaderLevel"><option value="00">Keine Angabe</option><option value="48">Trupp</option><option value="49">Gruppe</option><option value="50">Zug</option><option value="staffel4">Staffel (Teileinheit · vier Punkte)</option><option value="51">Kompanie / Batterie / Staffel (Einheit)</option><option value="52">Bataillon</option><option value="53">Regiment</option><option value="54">Brigade</option><option value="55">Division</option><option value="other" disabled>Anderes Merkmal 1 ausgewählt</option></select><span class="hint">Die Ebene belegt Merkmal 1. Vier Punkte sind eine deutsche Ergänzung und nicht im SIDC kodiert.</span>';$('echelon').parentElement.after(leaderLevelLabel);
 const bottomLabel=document.createElement('label');bottomLabel.innerHTML='<span>Kennung unten</span><input id="bottom" maxlength="8" placeholder="z. B. MCP"><span class="hint">Beschriftung unter dem Symbol</span>';unitNameLabel.after(bottomLabel);
 let currentSymbol=null, model=null, renderer, scene, camera, controls, display, revision=0;
@@ -69,7 +70,8 @@ function setModifiers(){
  const set=$('set').value;
  const individual=set==='27',hasUnitFields=['10','11'].includes(set);
  const previousEchelon=$('echelon').value;
- $('echelon').innerHTML=options(individual?[['00','Keine'],['71','Führer / Führungskraft'],['72','Stellvertreter (Zusatz Stv.)']]:unitEchelons);
+ const unitChoices=unitEchelons.flatMap(row=>row[0]==='14'?[row,['staffel4-unit','Staffel (Teileinheit · vier Punkte)']]:row[0]==='15'?[['15','Kompanie / Batterie / Staffel (Einheit)']]:[row]);
+ $('echelon').innerHTML=options(individual?[['00','Keine'],['71','Führer / Führungskraft'],['72','Stellvertreter (Zusatz Stv.)']]:unitChoices);
  $('echelon').value=Array.from($('echelon').options).some(o=>o.value===previousEchelon)?previousEchelon:'00';
  $('echelon').parentElement.firstChild.textContent=individual?'Führungsfunktion':'Größenordnung';
  for(const [id,number] of [['mod1',1],['mod2',2]]) {
@@ -78,7 +80,9 @@ function setModifiers(){
   $(id).parentElement.hidden=items.length===1;
  }
  mods.hidden=$('mod1').parentElement.hidden&&$('mod2').parentElement.hidden;
- unitNameLabel.hidden=!hasUnitFields;
+ unitNameLabel.hidden=!(hasUnitFields||individual);
+ unitNameLabel.firstChild.textContent=individual?'Text im Personensymbol':'CS-Name der Einheit';
+ $('unitNameHint').textContent=individual?'Optional. Ersetzt das Fachzeichen; Führungsebene und weitere Merkmale bleiben erhalten.':'Optional. Der Name ersetzt das Innenzeichen und erscheint als Relief.';
  $('hq').parentElement.hidden=!hasUnitFields;
  if(!hasUnitFields)$('hq').selectedIndex=0;
  $('echelon').parentElement.hidden=!(hasUnitFields||individual);
@@ -86,7 +90,7 @@ function setModifiers(){
 }
 function code(overrides={}){
  return '100'+['identity','set','status','hq','echelon','entity','mod1','mod2']
-  .map(id=>overrides[id]??$(id).value).join('');
+  .map(id=>{const value=overrides[id]??$(id).value;return id==='echelon'&&value==='staffel4-unit'?'00':value;}).join('');
 }
 function syncModifiers(){
  if(!$('entity').value)return;
@@ -103,6 +107,7 @@ function update(){
  for(const option of leaderOptions)option.disabled=$('identity').value!=='3';
  if(leaderOptions.length&&$('identity').value!=='3'&&['71','72'].includes($('echelon').value))$('echelon').value='00';
  leadershipHint.hidden=$('set').value!=='27';if(!leadershipHint.hidden)leadershipHint.textContent=$('identity').value==='3'?'Stellvertretung wird zusätzlich mit „Stv.“ gekennzeichnet.':'Führungskennzeichen derzeit nur für eigene Kräfte verfügbar.';
+ unitStaffelHint.hidden=$('echelon').value!=='staffel4-unit';if(!unitStaffelHint.hidden)unitStaffelHint.textContent='Vier Punkte sind eine deutsche Ergänzung und nicht im SIDC kodiert; beim Export bleiben sie in den Bibliotheksdaten erhalten.';
  if(model) {model.geometry.dispose();model.material.dispose();model=null;}
  if(display){
   scene.remove(display);
@@ -132,7 +137,11 @@ function update(){
  }
  try {
   const config=settings();
-  const artwork=withStaffel4(symbolSvg(symbol,unitNameLabel.hidden?'':$('unitName').value),config.staffel4);
+  const personText=$('set').value==='27'&&$('unitName').value.trim();
+  const blankIndividual=personText?symbolRenderer(sidc.slice(0,10)+'000000'+sidc.slice(16)):null;
+  if(personText&&!blankIndividual)throw Error('Text für dieses Personensymbol kann nicht erzeugt werden.');
+  const baseArtwork=personText?individualTextSvg(blankIndividual,$('unitName').value):symbolSvg(symbol,unitNameLabel.hidden?'':$('unitName').value);
+  const artwork=withUnitStaffel4(withStaffel4(baseArtwork,config.staffel4),config.unitStaffel4,symbol.metadata.baseGeometry.bbox.y1);
   const svg=withDesignations(artwork,symbol.metadata.baseGeometry.bbox.y2,config);
   currentSymbol={artwork,svg};
   $('symbol').innerHTML=svg;
@@ -145,7 +154,7 @@ function update(){
   $('statusText').textContent=error.message;
  }
 }
-function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value,staffel4:$('set').value==='27'&&['71','72'].includes($('echelon').value)&&$('leaderLevel').value==='staffel4',left:$('left').value,right:$('right').value,bottom:$('bottom').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
+function settings(){return {set:$('set').value,headquarters:$('hq').value==='2',echelon:$('echelon').value==='staffel4-unit'?'00':$('echelon').value,unitStaffel4:['10','11'].includes($('set').value)&&$('echelon').value==='staffel4-unit',staffel4:$('set').value==='27'&&['71','72'].includes($('echelon').value)&&$('leaderLevel').value==='staffel4',left:$('left').value,right:$('right').value,bottom:$('bottom').value,magnets:{shape:$('shape').value,count:Number($('count').value),length:Number($('length').value),width:Number($('width').value),height:Number($('height').value),tolerance:Number($('tolerance').value)}};}
 let originalsPromise;
 async function originalBytes(entry){
  if(!originalsPromise){
