@@ -132,8 +132,11 @@ function paintedLayers(svg, font) {
     const x = Number(node.getAttribute('x')), y = Number(node.getAttribute('y'));
     const anchor = node.getAttribute('text-anchor');
     const shift = anchor === 'middle' ? advance / 2 : anchor === 'end' ? advance : 0;
+    // The fallback 3D font has a full-em cap height, unlike the Arial SVG text.
+    // Match Arial's approximate cap height while retaining the SVG baseline.
+    const heightScale = textFont === font ? .72 : 1;
     layers.push({ fill: tone(attribute(node, 'fill') || 'black'), polygons: glyphs.map(
-     triangle => triangle.map(([px, py]) => textPosition(node, px + x - shift, y - py))) });
+     triangle => triangle.map(([px, py]) => textPosition(node, px + x - shift, y - py * heightScale))) });
    }
   }
   for (const child of Array.from(node.childNodes || [])) if (child.nodeType === 1) walk(child);
