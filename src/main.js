@@ -10,6 +10,7 @@ import manifoldWasm from 'manifold-3d/manifold.wasm?url';
 import originalsUrl from './assets/originale.zip?url';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import templates from '../public/Zuordnung.json';
+import itSignatures from './it-signatures.json';
 import printNotes from '../public/Druckhinweise_und_Quellen.txt?raw';
 import headquartersFontNotice from '../node_modules/three/examples/fonts/droid/NOTICE?raw';
 import headerLogo from './lagezeichen-logo.png?inline';
@@ -39,7 +40,12 @@ function isRenderable(sidc){
  return available;
 }
 $('set').innerHTML=options(Object.entries(setNames).filter(([key])=>entriesFor(key).some(row=>baseSymbol(key,row.Code))));
+$('set').insertAdjacentHTML('beforeend','<option value="it">IT-Signaturen</option>');
 $('set').value='10';
+const itGroupLabel=document.createElement('label');itGroupLabel.hidden=true;
+itGroupLabel.innerHTML='<span>IT-Signaturgruppe</span><select id="itGroup"></select>';
+itGroupLabel.querySelector('select').innerHTML=options([['','Alle Gruppen'],...[...new Set(itSignatures.map(x=>x.group))].map(group=>[group,group])]);
+$('set').parentElement.after(itGroupLabel);
 const mods=document.createElement('details');mods.innerHTML='<summary>Weitere Symbolmerkmale</summary><label>Merkmal 1<select id="mod1"></select></label><label>Merkmal 2<select id="mod2"></select></label>';$('hq').closest('.row').after(mods);
 $('hq').parentElement.firstChild.textContent='Stab / Hauptquartier';
 const unitNameLabel=document.createElement('label');
@@ -60,8 +66,11 @@ function nameOf(row){
  return [name,...aliases].join(' · ');
 }
 function baseSymbol(set, entity){return isRenderable('1003'+set+'0000'+entity+'0000');}
+let lastITName='';
+function suggestITName(){if($('set').value!=='it')return;const entry=itSignatures.find(x=>x.id===$('entity').value);if(entry){if(!$('name').value.trim()||$('name').value==='Symbol'||$('name').value===lastITName)$('name').value=entry.name;lastITName=entry.name;}}
 function list(preferred = $('entity').value) {
  const set=$('set').value, q=$('search').value.trim().toLowerCase();
+ if(set==='it'){const rows=itSignatures.filter(row=>(!$('itGroup').value||row.group===$('itGroup').value)&&`${row.id} ${row.name} ${row.group}`.toLowerCase().includes(q));$('entity').innerHTML=options(rows.map(row=>[row.id,`${row.name} · ${row.group}`]));$('entity').value=rows.some(row=>row.id===preferred)?preferred:rows[0]?.id??'';suggestITName();update();return;}
  const rows=entriesFor(set).filter(row => (row.Code+' '+nameOf(row)).toLowerCase().includes(q) && baseSymbol(set,row.Code));
  $('entity').innerHTML=options(rows.map(row=>[row.Code,`${row.Code} · ${nameOf(row)}`]));
  $('entity').value=rows.some(row=>row.Code===preferred) ? preferred : rows[0]?.Code ?? '';
@@ -69,7 +78,9 @@ function list(preferred = $('entity').value) {
 }
 function setModifiers(){
  const set=$('set').value;
- const individual=set==='27',hasUnitFields=['10','11'].includes(set);
+ const individual=set==='27',hasUnitFields=['10','11'].includes(set),isIT=set==='it';
+ document.body.dataset.symbolSet=set;
+ itGroupLabel.hidden=!isIT;$('identity').parentElement.hidden=isIT;$('status').parentElement.hidden=isIT;$('code').parentElement.querySelector('summary').textContent=isIT?'IT-Kennung':'SIDC';
  const previousEchelon=$('echelon').value;
  const unitChoices=unitEchelons.flatMap(row=>row[0]==='14'?[row,['staffel4-unit','Staffel (Teileinheit · vier Punkte)']]:row[0]==='15'?[['15','Kompanie / Batterie / Staffel (Einheit)']]:[row]);
  $('echelon').innerHTML=options(individual?[['00','Keine'],['71','Führer / Führungskraft'],['72','Stellvertreter (Zusatz Stv.)']]:unitChoices);
@@ -90,11 +101,12 @@ function setModifiers(){
  if(!(hasUnitFields||individual))$('echelon').selectedIndex=0;
 }
 function code(overrides={}){
+ if($('set').value==='it')return $('entity').value?'IT:'+$('entity').value:'';
  return '100'+['identity','set','status','hq','echelon','entity','mod1','mod2']
   .map(id=>{const value=overrides[id]??$(id).value;return id==='echelon'&&value==='staffel4-unit'?'00':value;}).join('');
 }
 function syncModifiers(){
- if(!$('entity').value)return;
+ if(!$('entity').value||$('set').value==='it')return;
  for(const id of ['mod1','mod2']) {
   if(!isRenderable(code({[id==='mod1'?'mod2':'mod1']:'00'}))) $(id).value='00';
  }
@@ -128,16 +140,19 @@ function update(){
  syncModifiers();
  leaderLevelLabel.hidden=$('set').value!=='27'||!['71','72'].includes($('echelon').value);
  if(!leaderLevelLabel.hidden){const values=['00','48','49','50','51','52','53','54','55'];if(!($('leaderLevel').value==='staffel4'&&$('mod1').value==='00'))$('leaderLevel').value=values.includes($('mod1').value)?$('mod1').value:'other';}
- const sidc=code(),symbol=symbolRenderer(sidc);
+ const sidc=code(),itEntry=$('set').value==='it'?itSignatures.find(x=>x.id===$('entity').value):null,symbol=itEntry?null:symbolRenderer(sidc);
  currentSymbol=null;
  $('symbol').replaceChildren();
- $('code').textContent=symbol?sidc:'';
- if(!symbol){
+ $('code').textContent=(symbol||itEntry)?sidc:'';
+ if(!symbol&&!itEntry){
   $('statusText').textContent=$('entity').value?'Diese Kombination ist im Katalog nicht darstellbar.':'Keine darstellbaren Punktsymbole in der Auswahl.';
   return;
  }
  try {
   const config=settings();
+  if(itEntry){
+   const artwork=itEntry.svg,svg=withDesignations(artwork,103,config);currentSymbol={artwork,svg};$('symbol').innerHTML=svg;$('svg').disabled=false;const magnets=magnetLayout(config.magnets),plate=plateHeight(magnets);$('pause').textContent=(magnets.length?`Einlegepause nach Z = ${(.8+magnets[0].z).toFixed(2)} mm. `:'Keine Magnetkammer. ')+`Grundkörper ${plate.toFixed(2)} mm. Farbwechsel bei Z = ${plate.toFixed(2)} mm.`;$('build').disabled=false;return;
+  }
   const personText=$('set').value==='27'&&$('unitName').value.trim();
   const blankIndividual=personText?symbolRenderer(sidc.slice(0,10)+'000000'+sidc.slice(16)):null;
   if(personText&&!blankIndividual)throw Error('Text für dieses Personensymbol kann nicht erzeugt werden.');
@@ -227,7 +242,8 @@ function draw3d(part){
  controls.update();
 }
 $('preset').onchange=()=>{const p=templates[Number($('preset').value)];if($('preset').value===''||!p){$('note').textContent='';update();return;}$('set').value='10';$('identity').value='3';$('status').value='0';$('hq').value='0';setModifiers();$('search').value='';$('name').value=p.bezeichnung;$('unitName').value='';$('left').value=p.kennzeichen_links||'';$('right').value=p.uebergeordnet_rechts||'';$('echelon').value=levels[p.ebene]||'00';$('note').textContent=p.datei.includes('vorlaeufig')?'Originalvorlage; die 4. Kompanie ist eine vorläufige Annahme.':'Original aus dem ZIP. Änderungen an Symbol, CS-Name oder Kennungen erzeugen eine neue Variante.';list(p.entity_code);};
-$('search').oninput=() => list();$('set').onchange=()=>{$('leaderLevel').value='00';$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='mod1')$('leaderLevel').value='00';if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
+$('search').oninput=() => list();$('itGroup').onchange=()=>{list('');showSelectedEntity();};$('set').onchange=()=>{if($('set').value==='it'){$('preset').value='';$('note').textContent='';$('itGroup').value='';}$('leaderLevel').value='00';$('echelon').value='00';$('hq').value='0';setModifiers();list();};for(const id of ['entity','identity','status','hq','echelon','mod1','mod2','left','right','shape','count','length','width','height','tolerance'])$(id).addEventListener('input',()=>{if(id==='mod1')$('leaderLevel').value='00';if(id==='shape'){$('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';}update();});
+$('entity').addEventListener('change',suggestITName);
 $('svg').onclick=()=>{if(currentSymbol)save(currentSymbol.svg,safeName()+'.svg','image/svg+xml');};
 $('unitName').oninput=update;$('bottom').oninput=update;
 $('leaderLevel').onchange=()=>{if($('leaderLevel').value!=='other'){$('mod1').value=$('leaderLevel').value==='staffel4'?'00':$('leaderLevel').value;update();}};
@@ -268,15 +284,15 @@ let collectionState;
 try { collectionState=JSON.parse(localStorage.getItem(collectionKey)) || {cart:[],libraries:[]}; }
 catch { collectionState={cart:[],libraries:[]}; }
 if(!Array.isArray(collectionState.cart)||!Array.isArray(collectionState.libraries)) collectionState={cart:[],libraries:[]};
-const fields=['preset','set','entity','identity','status','hq','echelon','mod1','mod2','leaderLevel','name','left','right','bottom','unitName','shape','count','length','width','height','tolerance'];
+const fields=['preset','set','entity','itGroup','identity','status','hq','echelon','mod1','mod2','leaderLevel','name','left','right','bottom','unitName','shape','count','length','width','height','tolerance'];
 const persistCollection=()=>localStorage.setItem(collectionKey,JSON.stringify(collectionState));
 function captureSymbol(){
  if(!currentSymbol) throw Error('Bitte zuerst ein gültiges Symbol auswählen.');
  return {id:crypto.randomUUID(),createdAt:new Date().toISOString(),values:Object.fromEntries(fields.map(id=>[id,$(id).value])),sidc:code(),svg:currentSymbol.svg,artwork:currentSymbol.artwork,settings:settings(),original:selectedOriginal()?.datei||null};
 }
 function restoreSymbol(item){
- const v=item.values;$('preset').value=v.preset||'';$('set').value=v.set;setModifiers();$('search').value='';list(v.entity);
- for(const id of fields) if(id!=='set'&&id!=='entity'&&id!=='preset') $(id).value=v[id]??'';
+ const v=item.values,legacyIT=String(item.sidc||'').startsWith('IT:')&&itSignatures.some(x=>'IT:'+x.id===item.sidc);$('preset').value=legacyIT?'':v.preset||'';$('set').value=legacyIT?'it':v.set;setModifiers();$('itGroup').value=legacyIT?'':v.itGroup||'';$('search').value='';list(legacyIT?item.sidc.slice(3):v.entity);
+ for(const id of fields) if(id!=='set'&&id!=='entity'&&id!=='preset'&&id!=='itGroup') $(id).value=v[id]??'';
  $('widthLabel').hidden=$('shape').value==='round';$('lengthLabel').firstChild.textContent=$('shape').value==='round'?'Durchmesser (mm)':'Länge (mm)';update();showSelectedEntity();setWorkspaceView('generator');window.scrollTo({top:0,behavior:'smooth'});
 }
 const collectionPanel=document.createElement('section');collectionPanel.className='panel';
@@ -360,7 +376,7 @@ previewPanel.querySelector('h2').textContent='2 · Symbol & 3D-Vorschau';
 previewPanel.querySelector('#symbol').before(symbolEditor);
 const sourcePanel=$('preset').closest('.panel');
 $('entity').removeAttribute('size');
-symbolEditor.querySelector('.editor-source').append($('preset').parentElement,$('set').parentElement);
+symbolEditor.querySelector('.editor-source').append($('preset').parentElement,$('set').parentElement,itGroupLabel);
 symbolEditor.querySelector('.editor-search').append($('search').parentElement,$('entity').parentElement);
 symbolEditor.querySelector('.editor-source').after($('note'));
 symbolEditor.querySelector('.editor-options').append($('identity').parentElement,$('status').parentElement,$('hq').parentElement);
